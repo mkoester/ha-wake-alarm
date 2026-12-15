@@ -1,6 +1,6 @@
 [project]
 name = "ha-wake-alarm"
-version = "0.0.0"
+version = "0.1.0"
 description = "Home Assistant integration: wake-up alarms with a light fade and sound ramp"
 requires-python = ">=3.14"
 license = "MIT"

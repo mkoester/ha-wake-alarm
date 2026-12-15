@@ -1,0 +1,13 @@
+[project]
+name = "ha-wake-alarm"
+version = "0.0.0"
+description = "Home Assistant integration: wake-up alarms with a light fade and sound ramp"
+requires-python = ">=3.13"
+license = "MIT"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

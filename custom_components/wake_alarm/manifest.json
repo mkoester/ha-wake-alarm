@@ -1,0 +1,11 @@
+{
+  "domain": "wake_alarm",
+  "name": "Wake Alarm",
+  "codeowners": [],
+  "config_flow": false,
+  "dependencies": [],
+  "documentation": "https://github.com/mkoester/ha-wake-alarm",
+  "iot_class": "local_push",
+  "requirements": [],
+  "version": "0.0.0"
+}

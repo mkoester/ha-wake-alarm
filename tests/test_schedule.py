@@ -1,0 +1,95 @@
+from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from custom_components.wake_alarm.schedule import next_occurrence, ring_time
+
+TZ = ZoneInfo("Europe/Berlin")
+WORKDAYS = frozenset(range(5))
+SEVEN = time(7, 0)
+
+
+def at(y, mo, d, h=0, mi=0):
+    return datetime(y, mo, d, h, mi, tzinfo=TZ)
+
+
+@pytest.mark.parametrize(
+    ("now", "weekdays", "expected"),
+    [
+        # Monday evening: the workday alarm is Tuesday, not Wednesday.
+        # The YAML package said "übermorgen" here when its Workday sensors were missing.
+        (at(2026, 12, 14, 21), WORKDAYS, at(2026, 12, 15, 7)),
+        # Monday early: still today.
+        (at(2026, 12, 14, 6, 59), WORKDAYS, at(2026, 12, 14, 7)),
+        # Exactly at the ring time it is past: the next one is tomorrow.
+        (at(2026, 12, 14, 7), WORKDAYS, at(2026, 12, 15, 7)),
+        # Friday evening skips the weekend.
+        (at(2026, 12, 18, 21), WORKDAYS, at(2026, 12, 21, 7)),
+        # Weekend-only alarm on a Wednesday.
+        (at(2026, 12, 16, 12), frozenset({5, 6}), at(2026, 12, 19, 7)),
+        # One-off, time still ahead today.
+        (at(2026, 12, 14, 6), frozenset(), at(2026, 12, 14, 7)),
+        # One-off, time passed: tomorrow, whatever weekday that is.
+        (at(2026, 12, 19, 8), frozenset(), at(2026, 12, 20, 7)),
+    ],
+)
+def test_next_occurrence(now, weekdays, expected):
+    assert next_occurrence(now, SEVEN, weekdays) == expected
+
+
+def test_holiday_skipped_only_when_asked():
+    holidays = {date(2026, 12, 25)}  # a Friday
+    now = at(2026, 12, 24, 21)
+    assert next_occurrence(now, SEVEN, WORKDAYS, False, holidays) == at(2026, 12, 25, 7)
+    assert next_occurrence(now, SEVEN, WORKDAYS, True, holidays) == at(2026, 12, 28, 7)
+
+
+def test_one_off_ignores_holidays():
+    holidays = {date(2026, 12, 25)}
+    now = at(2026, 12, 24, 21)
+    assert next_occurrence(now, SEVEN, frozenset(), True, holidays) == at(2026, 12, 25, 7)
+
+
+def test_skip_count():
+    now = at(2026, 12, 14, 21)  # Monday
+    assert next_occurrence(now, SEVEN, WORKDAYS, skip_count=1) == at(2026, 12, 16, 7)
+    # Skipping 4 from Tuesday passes Tue–Fri and lands on Monday.
+    assert next_occurrence(now, SEVEN, WORKDAYS, skip_count=4) == at(2026, 12, 21, 7)
+
+
+def test_skip_counts_rings_not_holidays():
+    holidays = {date(2026, 12, 15)}
+    now = at(2026, 12, 14, 21)
+    # Tuesday is a holiday, so the one skipped ring is Wednesday's.
+    assert next_occurrence(now, SEVEN, WORKDAYS, True, holidays, 1) == at(2026, 12, 17, 7)
+
+
+def test_skipped_one_off_is_gone():
+    assert next_occurrence(at(2026, 12, 14, 6), SEVEN, frozenset(), skip_count=1) is None
+
+
+def test_no_matching_day():
+    start = date(2026, 12, 14).toordinal()
+    every_day_off = {date.fromordinal(start + i) for i in range(500)}
+    assert next_occurrence(at(2026, 12, 14, 6), SEVEN, WORKDAYS, True, every_day_off) is None
+
+
+def test_dst_spring_forward_keeps_wall_time():
+    # 2027-03-28 is the change to summer time in Germany.
+    ring = next_occurrence(at(2027, 3, 27, 21), SEVEN, frozenset({6}))
+    assert ring == datetime(2027, 3, 28, 7, tzinfo=TZ)
+    assert ring.utcoffset().total_seconds() == 2 * 3600
+
+
+def test_time_in_dst_gap_moves_forward():
+    ring = ring_time(date(2027, 3, 28), time(2, 30), at(2027, 3, 27, 21))
+    assert (ring.hour, ring.minute) == (3, 30)
+    assert ring.utcoffset().total_seconds() == 2 * 3600
+
+
+def test_dst_fall_back_keeps_wall_time():
+    # 2026-10-25 was the change back to winter time.
+    ring = next_occurrence(datetime(2026, 10, 24, 21, tzinfo=TZ), SEVEN, frozenset({6}))
+    assert ring == datetime(2026, 10, 25, 7, tzinfo=TZ)
+    assert ring.utcoffset().total_seconds() == 3600

@@ -1,0 +1,117 @@
+# Design
+
+Decided 2026-12-15. It grew out of a YAML package with two fixed alarms (workday and one-off), one
+hard-coded player and one light. It worked but could not grow.
+
+## Data model
+
+- **Clock = config entry**, one per room. The config flow asks for an **area**, then offers only the
+  `media_player`s in it that support `PLAY_MEDIA` and `VOLUME_SET`, and only the `light`s there with a
+  brightness colour mode. The light is optional. An entity counts as in the area when its device is.
+  "Show all" is the fallback for an area without matches. The clock also holds the holiday country and
+  subdivision and, in its options flow, the **defaults for new alarms**.
+- **Alarm = config subentry** of its clock, so adding, editing and deleting are native UI flows. Fields:
+  label, time, weekdays (empty means once), skip public holidays, enabled, sound (a media item or "random
+  from a folder"), volumes (start, end, alarm), light lead, sound lead, escalation delay, snooze length,
+  max snoozes, auto-off. New alarms are pre-filled from the clock's defaults.
+- **Runtime state** goes in a `helpers.storage.Store`: skip count, last random sound, and whether a
+  one-off alarm has been used up. Changing these must not reload the entry.
+
+## Entities
+
+Each alarm is a device under the clock, with entities: `switch` enabled, `time` alarm time, `sensor` next ring (timestamp),
+`number` skip count. Per clock: `sensor` next alarm (the earliest of its alarms), `binary_sensor`
+ringing, `button` snooze and stop, and the sleep-sound entities (below). Weekdays and the remaining fields
+are edited in the subentry's reconfigure flow. A select entity cannot do multiple choice, and seven
+weekday switches per alarm are noise.
+
+## Scheduling: `schedule.py` (pure)
+
+`next_occurrence(now, at, weekdays, skip_holidays, holidays, skip_count)`:
+
+- It goes through days from today and keeps those on a chosen weekday, minus holidays when asked, at a time
+  strictly after `now`. It skips the first `skip_count` of them.
+- A one-off alarm rings today if the time is still ahead, otherwise tomorrow, whatever the holidays.
+- A wall time inside a spring-forward gap moves forward by the gap.
+
+`holidays` is any `Container[date]`. The coordinator passes a calendar from the `holidays` library, which
+Home Assistant core already ships, so no Workday helper entities are needed. Depending on helpers was the
+weak point of the YAML version: with its Workday sensors missing, a workday alarm skipped today and
+tomorrow and showed "the day after tomorrow".
+
+The coordinator schedules the sequence start at `next − max(light lead, sound lead)` with
+`async_track_point_in_time`. It reschedules when the settings change and at local midnight. When a skipped
+occurrence passes, it decrements the skip count. A one-off alarm disables itself after ringing. An alarm
+set inside its lead time starts at once.
+
+## Ring sequence: `sequence.py`
+
+1. **Fade:** the light runs from 1 % warm to full neutral (`ramp.brightness_pct` with gamma 2.2, and
+   `ramp.color_temp_kelvin`). The sound runs from the start volume to the end volume (`ramp.volume`). Both
+   reach full at the alarm time and step every ~20 s.
+2. **Hold:** both stay at full until stop, or until the escalation delay is over.
+3. **Alarm:** the alarm sound at the alarm volume, with the light full and cold. Snooze pauses it for the snooze
+   length, up to max snoozes. A round with no reaction ends after auto-off.
+4. **Wrap-up:** the sound stops, the volume goes back to what it was, and the light stays on.
+
+There is one task per clock, and stop and snooze go to the running one. A second alarm on the same clock
+while one runs is logged and ignored. Some media players (the Voice PE, for one) do not repeat, so the
+sequence restarts a file when it ends. Without a light, the sequence runs sound-only.
+
+## Sleep sounds
+
+There is one per clock. A `switch` starts the sound and stops it, restoring the volume. The sound, the
+duration and the start and end volumes are clock settings. The volume ramps down over the duration and
+then the sound stops. It reuses `ramp.volume` and the player loop from `sequence.py`. An alarm starting
+on the same clock stops it.
+
+## Sounds
+
+- Every sound field uses the media selector, so any media-source item works, including files uploaded
+  through *Media → My media*. "Random" picks from a folder and never repeats the previous pick.
+- Bundled sounds come from the integration's own `media_source.py` platform, so they sit next to the
+  user's files in the media browser.
+- Audio licences are in `SOUNDS.md`. Only CC0, CC BY and CC BY-SA material, or our own synthesis, is
+  bundled.
+- **Open: size.** Long nature recordings (60 min, ~55 MB as mono 128 kbps MP3) do not belong in git or
+  in a HACS download. Options: short loops, rendering on the host, or downloading release assets on
+  first use.
+
+## Services
+
+`wake_alarm.create` (clock, time, weekdays, label, … returns the alarm id), `set_enabled`, `skip`
+(n), `delete`, `snooze`, `stop`, `list` (`SupportsResponse.ONLY`). Voice and a later dashboard card use
+these and nothing else.
+
+## Voice: `voice.py`
+
+The sentences are conversation sentence triggers, registered through
+`helpers.trigger.async_initialize_triggers` with `{"trigger": "conversation", …}` configs, the way an
+automation registers them. Why sentence triggers: Speech-to-Phrase trains on the
+`conversation/sentences/list` websocket result, which lists only trigger sentences (read in HA
+2026.12.2 `conversation/http.py` and speech-to-phrase `hass_api.py`, 2026-12-15). Speech-to-Phrase fills
+the wildcards (`{hour}`, `{minute}`, `{n}`) from same-named lists in its own `custom_sentences`, so the
+README ships an example file.
+
+German sentences (English equivalents too):
+
+- create: "weck mich (montags|werktags|am wochenende|morgen|…) um {stunde} uhr [{minute}]"
+- enable/disable: "(schalte|mach) den wecker [um] {zeit|label} (an|aus)"
+- skip: "überspring[e] den nächsten wecker", "überspring[e] die nächsten {n} wecker"
+- query: "wann klingelt [mein|der] wecker", "welche wecker sind gestellt"
+- ringing: "wecker aus", "ich bin wach", "schlummern", "noch [ein paar] minuten"
+- sleep sounds: "schlafgeräusche (an|aus)"
+
+There is deliberately no bare "stopp": a sentence trigger is global and would shadow the built-in stop
+sentences for timers and media. The clock is the one in the satellite's area. With more than one clock
+and no area, the reply asks which one. Replies name days by calendar day ("heute", "morgen",
+"übermorgen", "am Mittwoch, 23.12."), the same rule the frontend's relative time uses.
+
+## Phases
+
+1. Scaffold, `schedule.py` and `ramp.py` with tests, the voice spike. **Done 2026-12-15.**
+2. Config flow (clock) and subentry flow (alarm) with area-filtered targets, plus entities.
+3. Coordinator, ring sequence, sleep sounds, services.
+4. Voice.
+5. Bundled sounds and `SOUNDS.md`, hassfest and HACS validation in CI, first release.
+6. Later: a phone-style alarm list card.

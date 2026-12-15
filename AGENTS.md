@@ -25,9 +25,38 @@ private repos. Notes on how it is deployed at home belong in that homelab's own 
   the Workday integration pins in the oldest supported Home Assistant (0.106 in 2026.10, 0.109 in
   2026.12), never `==`: an exact pin would clash with Workday's on every other release.
 
+- **A timer callback is passed the time it was scheduled for, not now.** Use `dt_util.now()` in
+  `_async_timer`: a late timer (after downtime, or one armed for midnight) would otherwise miss the
+  occurrences it slept through.
+
+## Testing gotchas
+
+- The tests run on the Home Assistant release that `pytest-homeassistant-custom-component` ships,
+  which lags the current one (2026.10.4 when 2026.12 was current). Both use `probatio` in place of
+  `voluptuous`.
+- `conversation` is a dependency, so the tests need its packages (`hassil`, `home-assistant-intents`,
+  `gazetteer-matcher`, pinned in `requirements-test.txt` from its manifest). They also need the
+  `homeassistant` core component set up, which `tests/conftest.py` does; without it, conversation
+  fails with `KeyError: 'homeassistant.exposed_entities'`.
+- Under `freezer`, the loop clock follows the frozen time, so `async_fire_time_changed` also wakes
+  the runner's `asyncio.wait_for`. Runners are background tasks, which `async_block_till_done` does not
+  wait for: use the `settle` helper in `tests/test_ringing.py`.
+- Home Assistant reports timestamp states in UTC: compare against `utc(...)`, not local ISO strings.
+- `pytest -p no:logging` breaks the harness's `caplog` ("recursive dependency").
+
 ## Commands
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r requirements-test.txt
 .venv/bin/python -m pytest -q
 ```
+
+## Releases
+
+- **Sounds** are assets of their own release, `sounds-v1`, never in git (`sounds/*.mp3` is ignored).
+  Put the rendered files in `sounds/`, run `scripts/sounds_catalogue.py --files sounds` (writes
+  `sounds.json` with hashes and `SOUNDS.md`), commit both, then
+  `gh release create sounds-v1 sounds/*.mp3 --notes-file SOUNDS.md`. Changed files need a new tag
+  (`sounds-v2`) and `base_url` in `sounds/metadata.json`, because installed versions pin the old hashes.
+- **Code**: bump `manifest.json` and `pyproject.toml` in a `chore:` commit, then `gh release create vX.Y.Z`.
+  HACS offers releases as versions.

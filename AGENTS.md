@@ -21,11 +21,13 @@ private repos. Notes on how it is deployed at home belong in that homelab's own 
 - **Audio files keep their own licence**, recorded in `SOUNDS.md` with attribution. Only CC0, CC BY or
   CC BY-SA material, or our own synthesis, is bundled.
 - **The suite must be able to fail:** run a new test against a broken version of the code once.
-- Dependencies are added when a feature needs them. Home Assistant core already ships `holidays`.
+- Dependencies are added when a feature needs them. `holidays` is required as `>=` the version
+  the Workday integration pins in the oldest supported Home Assistant (0.106 in 2026.10, 0.109 in
+  2026.12), never `==`: an exact pin would clash with Workday's on every other release.
 
 ## Commands
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install pytest
+python3 -m venv .venv && .venv/bin/pip install -r requirements-test.txt
 .venv/bin/python -m pytest -q
 ```

@@ -34,8 +34,8 @@ weekday switches per alarm are noise.
 - A one-off alarm rings today if the time is still ahead, otherwise tomorrow, whatever the holidays.
 - A wall time inside a spring-forward gap moves forward by the gap.
 
-`holidays` is any `Container[date]`. The coordinator passes a calendar from the `holidays` library, which
-Home Assistant core already ships, so no Workday helper entities are needed. Depending on helpers was the
+`holidays` is any `Container[date]`. The coordinator passes a calendar from the `holidays` library, required in
+the manifest as `holidays>=0.106` (compatible with the Workday integration's pins), so no Workday helper entities are needed. Depending on helpers was the
 weak point of the YAML version: with its Workday sensors missing, a workday alarm skipped today and
 tomorrow and showed "the day after tomorrow".
 
@@ -73,9 +73,11 @@ on the same clock stops it.
   user's files in the media browser.
 - Audio licences are in `SOUNDS.md`. Only CC0, CC BY and CC BY-SA material, or our own synthesis, is
   bundled.
-- **Open: size.** Long nature recordings (60 min, ~55 MB as mono 128 kbps MP3) do not belong in git or
-  in a HACS download. Options: short loops, rendering on the host, or downloading release assets on
-  first use.
+- **Bundled sounds are downloaded on first use (decided 2026-12-15).** Long nature recordings (60 min,
+  ~55 MB as mono 128 kbps MP3) do not belong in git or in a HACS download. They are assets of a GitHub
+  release, fetched when the integration is set up into its own folder under the media directory, and
+  checked against SHA-256 sums pinned in the code. A failed download leaves the clock working with the
+  user's own sounds. Only the small alarm tone could live in the repo.
 
 ## Services
 
@@ -110,7 +112,8 @@ and no area, the reply asks which one. Replies name days by calendar day ("heute
 ## Phases
 
 1. Scaffold, `schedule.py` and `ramp.py` with tests, the voice spike. **Done 2026-12-15.**
-2. Config flow (clock) and subentry flow (alarm) with area-filtered targets, plus entities.
+2. Config flow (clock) and subentry flow (alarm) with area-filtered targets, plus entities. **Done 2026-12-15**
+   (tested against HA 2026.10.4, the newest the test harness ships).
 3. Coordinator, ring sequence, sleep sounds, services.
 4. Voice.
 5. Bundled sounds and `SOUNDS.md`, hassfest and HACS validation in CI, first release.

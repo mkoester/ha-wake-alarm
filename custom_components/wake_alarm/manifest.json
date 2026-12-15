@@ -2,10 +2,11 @@
   "domain": "wake_alarm",
   "name": "Wake Alarm",
   "codeowners": [],
-  "config_flow": false,
+  "config_flow": true,
   "dependencies": [],
   "documentation": "https://github.com/mkoester/ha-wake-alarm",
-  "iot_class": "local_push",
-  "requirements": [],
+  "integration_type": "hub",
+  "iot_class": "calculated",
+  "requirements": ["holidays>=0.106"],
   "version": "0.0.0"
 }

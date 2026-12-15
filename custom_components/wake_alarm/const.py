@@ -1,0 +1,56 @@
+"""Keys and defaults. No Home Assistant imports, so pure modules can use them."""
+
+from __future__ import annotations
+
+DOMAIN = "wake_alarm"
+SUBENTRY_ALARM = "alarm"
+
+# Clock (config entry data)
+CONF_AREA = "area"
+CONF_PLAYER = "player"
+CONF_LIGHT = "light"
+CONF_COUNTRY = "country"
+CONF_SUBDIVISION = "subdivision"
+
+# Alarm (subentry data). The clock's options hold the same keys as defaults for new alarms,
+# minus the ones that only make sense per alarm (ALARM_ONLY).
+CONF_LABEL = "label"
+CONF_TIME = "time"
+CONF_WEEKDAYS = "weekdays"
+CONF_SKIP_HOLIDAYS = "skip_holidays"
+CONF_ENABLED = "enabled"
+CONF_SOUND = "sound"
+CONF_ALARM_SOUND = "alarm_sound"
+CONF_LIGHT_LEAD = "light_lead_min"
+CONF_SOUND_LEAD = "sound_lead_min"
+CONF_ESCALATION = "escalation_min"
+CONF_SNOOZE = "snooze_min"
+CONF_MAX_SNOOZES = "max_snoozes"
+CONF_AUTO_OFF = "auto_off_min"
+CONF_VOLUME_START = "volume_start"
+CONF_VOLUME_END = "volume_end"
+CONF_VOLUME_ALARM = "volume_alarm"
+
+# Form sections: how the alarm form groups its fields. Stored data is flat.
+SECTIONS: dict[str, tuple[str, ...]] = {
+    "sounds": (CONF_SOUND, CONF_ALARM_SOUND),
+    "timing": (CONF_LIGHT_LEAD, CONF_SOUND_LEAD, CONF_ESCALATION, CONF_SNOOZE, CONF_MAX_SNOOZES, CONF_AUTO_OFF),
+    "volume": (CONF_VOLUME_START, CONF_VOLUME_END, CONF_VOLUME_ALARM),
+}
+
+WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # index = date.weekday()
+
+DEFAULT_TIME = "07:00:00"
+ALARM_DEFAULTS: dict[str, object] = {
+    CONF_WEEKDAYS: list(WEEKDAYS[:5]),
+    CONF_SKIP_HOLIDAYS: True,
+    CONF_LIGHT_LEAD: 30,
+    CONF_SOUND_LEAD: 10,
+    CONF_ESCALATION: 10,
+    CONF_SNOOZE: 9,
+    CONF_MAX_SNOOZES: 3,
+    CONF_AUTO_OFF: 30,
+    CONF_VOLUME_START: 0.05,
+    CONF_VOLUME_END: 0.5,
+    CONF_VOLUME_ALARM: 0.7,
+}

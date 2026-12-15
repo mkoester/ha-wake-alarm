@@ -1,0 +1,222 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Wecker",
+        "description": "Ein Wecker pro Raum. Wähle den Raum, danach werden seine Geräte vorgeschlagen.",
+        "data": {
+          "area": "Raum"
+        }
+      },
+      "targets": {
+        "title": "Geräte",
+        "description": "Passende Geräte in {area}: {players} Mediaplayer, {lights} dimmbare Leuchte(n). Gibt es keine, stehen alle zur Wahl.",
+        "data": {
+          "player": "Mediaplayer",
+          "light": "Licht (optional)"
+        },
+        "data_description": {
+          "light": "Dimmbar. Ohne Licht weckt der Wecker nur mit Klang."
+        }
+      },
+      "holidays": {
+        "title": "Feiertage",
+        "description": "Wecker können die Feiertage dieses Landes überspringen. Leer lassen, um nie zu überspringen.",
+        "data": {
+          "country": "Land"
+        }
+      },
+      "subdivision": {
+        "title": "Feiertage",
+        "data": {
+          "subdivision": "Bundesland oder Region (optional)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Dieser Raum hat schon einen Wecker."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Vorgaben für neue Wecker",
+        "data": {
+          "weekdays": "Tage",
+          "skip_holidays": "An Feiertagen nicht klingeln"
+        },
+        "data_description": {
+          "weekdays": "Keiner gewählt: klingelt einmal."
+        },
+        "sections": {
+          "sounds": {
+            "name": "Klänge",
+            "data": {
+              "sound": "Weckklang",
+              "alarm_sound": "Alarmton"
+            },
+            "data_description": {
+              "sound": "Spielt vor der Weckzeit leise und wird lauter. Leer: ein mitgelieferter Naturklang."
+            }
+          },
+          "timing": {
+            "name": "Ablauf",
+            "data": {
+              "light_lead_min": "Licht ab … vorher",
+              "sound_lead_min": "Klang ab … vorher",
+              "escalation_min": "Alarm … danach",
+              "snooze_min": "Schlummern für",
+              "max_snoozes": "Höchstens so oft schlummern",
+              "auto_off_min": "Aus nach (ohne Reaktion)"
+            }
+          },
+          "volume": {
+            "name": "Lautstärke",
+            "data": {
+              "volume_start": "Weckklang, Anfang",
+              "volume_end": "Weckklang, Ende",
+              "volume_alarm": "Alarm"
+            }
+          }
+        },
+        "description": "Neue Wecker starten mit diesen Werten. Bestehende behalten ihre."
+      }
+    }
+  },
+  "config_subentries": {
+    "alarm": {
+      "initiate_flow": {
+        "user": "Wecker hinzufügen"
+      },
+      "entry_type": "Wecker",
+      "step": {
+        "user": {
+          "title": "Wecker hinzufügen",
+          "data": {
+            "label": "Name",
+            "time": "Uhrzeit",
+            "weekdays": "Tage",
+            "skip_holidays": "An Feiertagen nicht klingeln",
+            "enabled": "Aktiv"
+          },
+          "data_description": {
+            "weekdays": "Keiner gewählt: klingelt einmal."
+          },
+          "sections": {
+            "sounds": {
+              "name": "Klänge",
+              "data": {
+                "sound": "Weckklang",
+                "alarm_sound": "Alarmton"
+              },
+              "data_description": {
+                "sound": "Spielt vor der Weckzeit leise und wird lauter. Leer: ein mitgelieferter Naturklang."
+              }
+            },
+            "timing": {
+              "name": "Ablauf",
+              "data": {
+                "light_lead_min": "Licht ab … vorher",
+                "sound_lead_min": "Klang ab … vorher",
+                "escalation_min": "Alarm … danach",
+                "snooze_min": "Schlummern für",
+                "max_snoozes": "Höchstens so oft schlummern",
+                "auto_off_min": "Aus nach (ohne Reaktion)"
+              }
+            },
+            "volume": {
+              "name": "Lautstärke",
+              "data": {
+                "volume_start": "Weckklang, Anfang",
+                "volume_end": "Weckklang, Ende",
+                "volume_alarm": "Alarm"
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Wecker bearbeiten",
+          "data": {
+            "label": "Name",
+            "time": "Uhrzeit",
+            "weekdays": "Tage",
+            "skip_holidays": "An Feiertagen nicht klingeln",
+            "enabled": "Aktiv"
+          },
+          "data_description": {
+            "weekdays": "Keiner gewählt: klingelt einmal."
+          },
+          "sections": {
+            "sounds": {
+              "name": "Klänge",
+              "data": {
+                "sound": "Weckklang",
+                "alarm_sound": "Alarmton"
+              },
+              "data_description": {
+                "sound": "Spielt vor der Weckzeit leise und wird lauter. Leer: ein mitgelieferter Naturklang."
+              }
+            },
+            "timing": {
+              "name": "Ablauf",
+              "data": {
+                "light_lead_min": "Licht ab … vorher",
+                "sound_lead_min": "Klang ab … vorher",
+                "escalation_min": "Alarm … danach",
+                "snooze_min": "Schlummern für",
+                "max_snoozes": "Höchstens so oft schlummern",
+                "auto_off_min": "Aus nach (ohne Reaktion)"
+              }
+            },
+            "volume": {
+              "name": "Lautstärke",
+              "data": {
+                "volume_start": "Weckklang, Anfang",
+                "volume_end": "Weckklang, Ende",
+                "volume_alarm": "Alarm"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "weekdays": {
+      "options": {
+        "mon": "Montag",
+        "tue": "Dienstag",
+        "wed": "Mittwoch",
+        "thu": "Donnerstag",
+        "fri": "Freitag",
+        "sat": "Samstag",
+        "sun": "Sonntag"
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "skip_count": {
+        "name": "Nächste überspringen"
+      }
+    },
+    "sensor": {
+      "next_alarm": {
+        "name": "Nächster Wecker"
+      },
+      "next_ring": {
+        "name": "Klingelt als Nächstes"
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "Aktiv"
+      }
+    },
+    "time": {
+      "time": {
+        "name": "Uhrzeit"
+      }
+    }
+  }
+}

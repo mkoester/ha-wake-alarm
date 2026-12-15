@@ -1,0 +1,222 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Alarm clock",
+        "description": "One alarm clock per room. Pick the room; its devices are suggested next.",
+        "data": {
+          "area": "Room"
+        }
+      },
+      "targets": {
+        "title": "Devices",
+        "description": "Suitable devices in {area}: {players} media player(s), {lights} dimmable light(s). If there are none, every one is listed.",
+        "data": {
+          "player": "Media player",
+          "light": "Light (optional)"
+        },
+        "data_description": {
+          "light": "Dimmable. Without one, the alarm runs sound-only."
+        }
+      },
+      "holidays": {
+        "title": "Public holidays",
+        "description": "Alarms can skip public holidays of this country. Leave empty to never skip.",
+        "data": {
+          "country": "Country"
+        }
+      },
+      "subdivision": {
+        "title": "Public holidays",
+        "data": {
+          "subdivision": "State or region (optional)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This room already has an alarm clock."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Defaults for new alarms",
+        "data": {
+          "weekdays": "Days",
+          "skip_holidays": "Skip public holidays"
+        },
+        "data_description": {
+          "weekdays": "None selected: rings once."
+        },
+        "sections": {
+          "sounds": {
+            "name": "Sounds",
+            "data": {
+              "sound": "Wake-up sound",
+              "alarm_sound": "Alarm sound"
+            },
+            "data_description": {
+              "sound": "Plays quietly and gets louder before the alarm time. Empty: a bundled nature sound."
+            }
+          },
+          "timing": {
+            "name": "Timing",
+            "data": {
+              "light_lead_min": "Light starts … before",
+              "sound_lead_min": "Sound starts … before",
+              "escalation_min": "Alarm rings … after",
+              "snooze_min": "Snooze for",
+              "max_snoozes": "Maximum snoozes",
+              "auto_off_min": "Stop after (no reaction)"
+            }
+          },
+          "volume": {
+            "name": "Volume",
+            "data": {
+              "volume_start": "Wake-up sound, start",
+              "volume_end": "Wake-up sound, end",
+              "volume_alarm": "Alarm"
+            }
+          }
+        },
+        "description": "New alarms start with these values. Existing alarms keep theirs."
+      }
+    }
+  },
+  "config_subentries": {
+    "alarm": {
+      "initiate_flow": {
+        "user": "Add alarm"
+      },
+      "entry_type": "Alarm",
+      "step": {
+        "user": {
+          "title": "Add alarm",
+          "data": {
+            "label": "Name",
+            "time": "Time",
+            "weekdays": "Days",
+            "skip_holidays": "Skip public holidays",
+            "enabled": "Enabled"
+          },
+          "data_description": {
+            "weekdays": "None selected: rings once."
+          },
+          "sections": {
+            "sounds": {
+              "name": "Sounds",
+              "data": {
+                "sound": "Wake-up sound",
+                "alarm_sound": "Alarm sound"
+              },
+              "data_description": {
+                "sound": "Plays quietly and gets louder before the alarm time. Empty: a bundled nature sound."
+              }
+            },
+            "timing": {
+              "name": "Timing",
+              "data": {
+                "light_lead_min": "Light starts … before",
+                "sound_lead_min": "Sound starts … before",
+                "escalation_min": "Alarm rings … after",
+                "snooze_min": "Snooze for",
+                "max_snoozes": "Maximum snoozes",
+                "auto_off_min": "Stop after (no reaction)"
+              }
+            },
+            "volume": {
+              "name": "Volume",
+              "data": {
+                "volume_start": "Wake-up sound, start",
+                "volume_end": "Wake-up sound, end",
+                "volume_alarm": "Alarm"
+              }
+            }
+          }
+        },
+        "reconfigure": {
+          "title": "Edit alarm",
+          "data": {
+            "label": "Name",
+            "time": "Time",
+            "weekdays": "Days",
+            "skip_holidays": "Skip public holidays",
+            "enabled": "Enabled"
+          },
+          "data_description": {
+            "weekdays": "None selected: rings once."
+          },
+          "sections": {
+            "sounds": {
+              "name": "Sounds",
+              "data": {
+                "sound": "Wake-up sound",
+                "alarm_sound": "Alarm sound"
+              },
+              "data_description": {
+                "sound": "Plays quietly and gets louder before the alarm time. Empty: a bundled nature sound."
+              }
+            },
+            "timing": {
+              "name": "Timing",
+              "data": {
+                "light_lead_min": "Light starts … before",
+                "sound_lead_min": "Sound starts … before",
+                "escalation_min": "Alarm rings … after",
+                "snooze_min": "Snooze for",
+                "max_snoozes": "Maximum snoozes",
+                "auto_off_min": "Stop after (no reaction)"
+              }
+            },
+            "volume": {
+              "name": "Volume",
+              "data": {
+                "volume_start": "Wake-up sound, start",
+                "volume_end": "Wake-up sound, end",
+                "volume_alarm": "Alarm"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "weekdays": {
+      "options": {
+        "mon": "Monday",
+        "tue": "Tuesday",
+        "wed": "Wednesday",
+        "thu": "Thursday",
+        "fri": "Friday",
+        "sat": "Saturday",
+        "sun": "Sunday"
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "skip_count": {
+        "name": "Skip next"
+      }
+    },
+    "sensor": {
+      "next_alarm": {
+        "name": "Next alarm"
+      },
+      "next_ring": {
+        "name": "Next ring"
+      }
+    },
+    "switch": {
+      "enabled": {
+        "name": "Enabled"
+      }
+    },
+    "time": {
+      "time": {
+        "name": "Time"
+      }
+    }
+  }
+}

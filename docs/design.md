@@ -69,7 +69,7 @@ on the same clock stops it.
 
 - Every sound field uses the media selector, so any media-source item works, including files uploaded
   through *Media → My media*. "Random" picks from a folder and never repeats the previous pick.
-- Bundled sounds come from the integration's own `media_source.py` platform, so they sit next to the
+- Bundled sounds are downloaded into `wake_alarm/` in the media folder, so they sit next to the
   user's files in the media browser.
 - Audio licences are in `SOUNDS.md`. Only CC0, CC BY and CC BY-SA material, or our own synthesis, is
   bundled.
@@ -150,6 +150,10 @@ and no area, the reply asks which one. Replies name days by calendar day ("heute
      instead of adding a duplicate.
    - Without a known room, questions cover every clock, stop and snooze go to the ringing clock, and
      changes are refused unless there is only one clock.
-5. Bundled sounds and `SOUNDS.md`, hassfest and HACS validation in CI, first release.
+5. Bundled sounds and `SOUNDS.md`, hassfest and HACS validation in CI, first release. **Code done 2026-12-15.**
+   The files go into the media folder itself, so the media browser shows them and no `media_source`
+   platform is needed. `scripts/sounds_catalogue.py` writes `sounds.json` (hashes, sizes) and `SOUNDS.md`
+   from `sounds/metadata.json` and the rendered files. The files are assets of a separate `sounds-v1`
+   release, so a code release never re-uploads them.
 6. Phone as backup ringer.
 7. Later: a phone-style alarm list card.

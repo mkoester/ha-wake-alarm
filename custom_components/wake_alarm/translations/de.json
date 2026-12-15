@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Wecker",
-        "description": "Ein Wecker pro Raum. Wähle den Raum, danach werden seine Geräte vorgeschlagen.",
+        "description": "Ein Wecker pro Raum. Wähle den Raum, danach werden seine Geräte vorgeschlagen. Nutzung auf eigene Gefahr: Ein Wecker kann ausfallen (Neustarts, Geräte offline, Fehler). Wo es darauf ankommt, stell zusätzlich einen unabhängigen Wecker.",
         "data": {
           "area": "Raum"
         }

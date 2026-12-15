@@ -1,3 +1,6 @@
 .venv/
 __pycache__/
 .pytest_cache/
+
+# Rendered sound files: release assets, not git
+sounds/*.mp3

@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable, Container, Mapping
 from datetime import date, datetime, time, timedelta
 import logging
+import random
 from typing import TYPE_CHECKING, Any
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
@@ -44,6 +45,7 @@ from .const import (
 )
 from .runner import Runner
 from .schedule import next_occurrence
+from .sounds import ALARM, NATURE
 from .sequence import AlarmPlan, AlarmState, Event, Phase, SleepPlan, alarm_step, sleep_step, start_time
 
 if TYPE_CHECKING:
@@ -52,6 +54,7 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 STORE_VERSION = 1
 SKIP_COUNTS = "skip_counts"
+LAST_SOUND = "last_nature_sound"
 
 
 def weekday_set(names: list[str]) -> frozenset[int]:
@@ -276,7 +279,8 @@ class ClockCoordinator:
         self.stop_sleep_sounds()
         a = self.alarm(alarm_id)
         self.alarm_run = AlarmRun(alarm_id, AlarmPlan.from_settings(ring, a), self._notify)
-        media = {"sound": a.get(CONF_SOUND), "alarm": a.get(CONF_ALARM_SOUND) or a.get(CONF_SOUND)}
+        sound = a.get(CONF_SOUND) or self._bundled(NATURE)
+        media = {"sound": sound, "alarm": a.get(CONF_ALARM_SOUND) or self._bundled(ALARM) or sound}
         plan = self.alarm_run.plan
         needed = {"sound": (plan.escalate_at - plan.sound_from).total_seconds()}
         self._alarm_runner = self._launch(media, self.alarm_run.step, "alarm", self._alarm_finished, needed)
@@ -320,7 +324,7 @@ class ClockCoordinator:
             return sleep_step(plan, now, event, playing)
 
         self._sleep_runner = self._launch(
-            {"sleep": o.get(CONF_SLEEP_SOUND)}, step, "sleep", self._sleep_finished, {"sleep": plan.duration.total_seconds()}
+            {"sleep": o.get(CONF_SLEEP_SOUND) or self._bundled(NATURE)}, step, "sleep", self._sleep_finished, {"sleep": plan.duration.total_seconds()}
         )
         self._notify()
 
@@ -333,6 +337,17 @@ class ClockCoordinator:
     def _sleep_finished(self) -> None:
         self._sleep_runner = None
         self._notify()
+
+    def _bundled(self, kind: str) -> dict[str, Any] | None:
+        """A bundled sound of `kind` that is on disk: a nature sound is never last time's."""
+        sounds = self.hass.data.get(DOMAIN)
+        if sounds is None:
+            return None
+        item, file = sounds.choose(kind, self._state.get(LAST_SOUND), random.random())
+        if file and kind == NATURE:
+            self._state[LAST_SOUND] = file
+            self._save()
+        return item
 
     def _launch(self, media, step, name: str, finished: CALLBACK_TYPE, seek_needed: dict[str, float]) -> Runner:
         runner = Runner(

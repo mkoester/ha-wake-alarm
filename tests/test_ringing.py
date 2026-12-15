@@ -261,3 +261,19 @@ async def test_random_start_on_a_player_that_can_seek(hass: HomeAssistant, calls
     await tick(hass, freezer, at(15, 6, 50, 40))
     assert len(seek_calls) == len(seeks)  # once per run
     await _teardown(hass, entry)
+
+
+async def test_bundled_sounds_fill_empty_fields(hass: HomeAssistant, calls, freezer):
+    from custom_components.wake_alarm.sounds import Sound
+
+    freezer.move_to(at(14, 21))
+    entry = await _setup(hass, _alarm(sound=None))
+    bundled = hass.data[DOMAIN]
+    bundled.media_key = "local"
+    bundled.available = [Sound("rain.mp3", "nature", "0", 1), Sound("bell.mp3", "alarm", "0", 1)]
+    await tick(hass, freezer, at(15, 6, 50))
+    assert calls["play"][-1].data["media_content_id"] == "media-source://media_source/local/wake_alarm/rain.mp3"
+    await tick(hass, freezer, at(15, 7, 10))
+    assert calls["play"][-1].data["media_content_id"] == "media-source://media_source/local/wake_alarm/bell.mp3"
+    assert entry.runtime_data._state["last_nature_sound"] == "rain.mp3"
+    await _teardown(hass, entry)

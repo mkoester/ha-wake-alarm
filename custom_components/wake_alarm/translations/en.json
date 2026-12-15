@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Alarm clock",
-        "description": "One alarm clock per room. Pick the room; its devices are suggested next.",
+        "description": "One alarm clock per room. Pick the room; its devices are suggested next. Use at your own risk: an alarm can fail to ring (restarts, offline devices, bugs). Keep an independent alarm where waking up matters.",
         "data": {
           "area": "Room"
         }

@@ -1,0 +1,49 @@
+{
+  "base_url": "https://github.com/mkoester/ha-wake-alarm/releases/download/sounds-v1/",
+  "sounds": [
+    {
+      "file": "regen.mp3",
+      "kind": "nature",
+      "title": "Rain",
+      "source": {"title": "Synthesised rain", "author": "ha-wake-alarm", "url": null},
+      "license": {"name": "MIT, like the code", "url": "LICENSE"},
+      "changes": null
+    },
+    {
+      "file": "wald.mp3",
+      "kind": "nature",
+      "title": "Forest",
+      "source": {
+        "title": "Birds in a Forest at Sedlo pod Hrbom",
+        "author": "Rastislav Gulasa, radio aporee",
+        "url": "https://archive.org/details/aporee_51534_58804"
+      },
+      "license": {"name": "CC BY 3.0", "url": "https://creativecommons.org/licenses/by/3.0/"},
+      "changes": "Repeated with crossfades to 60 minutes, started at a random point, loudness-normalised, mono 48 kHz MP3."
+    },
+    {
+      "file": "bach.mp3",
+      "kind": "nature",
+      "title": "Brook",
+      "source": {
+        "title": "Grgar, ob potoku Slatna",
+        "author": "Bojan Marušič",
+        "url": "https://commons.wikimedia.org/wiki/File:Grgar,_ob_potoku_Slatna.flac"
+      },
+      "license": {"name": "CC BY-SA 4.0", "url": "https://creativecommons.org/licenses/by-sa/4.0/"},
+      "changes": "Repeated with crossfades to 60 minutes, started at a random point, loudness-normalised, mono 48 kHz MP3. This file is under CC BY-SA 4.0 as well."
+    },
+    {
+      "file": "alarm.mp3",
+      "kind": "alarm",
+      "title": "Alarm clock bell",
+      "source": {
+        "title": "WWS Alarmclockringing",
+        "author": "Work With Sounds / Technical Museum of Slovenia",
+        "url": "https://commons.wikimedia.org/wiki/File:WWS_Alarmclockringing.ogg"
+      },
+      "license": {"name": "CC BY 4.0", "url": "https://creativecommons.org/licenses/by/4.0/"},
+      "changes": "Converted to MP3."
+    }
+  ]
+}

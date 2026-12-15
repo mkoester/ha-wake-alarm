@@ -1,9 +1,14 @@
 # Wake Alarm for Home Assistant
 
-**Status: in development, not usable yet.** See [docs/design.md](docs/design.md) for the plan.
+**Status: first release, not yet run on real hardware by anyone but its author.** Design: [docs/design.md](docs/design.md).
 
 Alarm clocks for Home Assistant that wake you gently: a dimmable light fades in and a nature sound
 ramps up during the minutes before the alarm time, then a real alarm rings until you stop or snooze it.
+
+> **Use at your own risk.** An alarm can fail to ring: Home Assistant may be restarting, updating or
+> down, a speaker may be offline, a network or download may fail, and this software has bugs. The
+> authors accept no responsibility for missed alarms or anything that follows from them (see the
+> [licence](LICENSE)). Where waking up matters, keep an independent alarm as a backup.
 
 - one alarm clock per room, with a media player and an optional dimmable light, suggested from the room's devices
 - any number of alarms per clock, each with its own weekdays, sound, lead times, volumes and snooze
@@ -11,6 +16,24 @@ ramps up during the minutes before the alarm time, then a real alarm rings until
 - your own sounds from the media browser, or the bundled ones
 - falling-asleep sounds that fade out
 - voice control in German and English through sentence triggers, so it works with Speech-to-Phrase
+
+## Installation
+
+In HACS: *⋮ → Custom repositories*, add this repository as an *Integration*, install **Wake Alarm**
+and restart Home Assistant. Without HACS: copy `custom_components/wake_alarm` into your
+`config/custom_components/` and restart.
+
+Then *Settings → Devices & services → Add integration → Wake Alarm*: pick a room, its media player and
+optionally a dimmable light. Add alarms from the clock's entry (*Add alarm*); its options hold the
+defaults for new alarms and the sleep sounds.
+
+## Sounds
+
+Leave a sound field empty to use the bundled sounds ([SOUNDS.md](SOUNDS.md)): on first start they are
+downloaded from this repository's `sounds-v1` release into `wake_alarm/` in your media folder, about
+55 MB per nature sound. Any audio file from the media browser works too, including your own uploads
+(*Media → My media*). On a player that can seek, the wake-up and sleep sounds start at a random
+point each time.
 
 ## License
 

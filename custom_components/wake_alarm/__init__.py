@@ -10,6 +10,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN
 from .coordinator import ClockCoordinator
+from .downloads import BundledSounds
 from .services import async_setup_services
 from .voice import async_setup_voice
 
@@ -29,6 +30,9 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
+    sounds = await BundledSounds.create(hass)
+    hass.data[DOMAIN] = sounds
+    hass.async_create_background_task(sounds.async_ensure(), f"{DOMAIN} bundled sounds")
     # Once for the integration, not per clock: sentence triggers are global.
     await async_setup_voice(hass)
     return True

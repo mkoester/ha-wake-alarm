@@ -244,3 +244,20 @@ async def test_alarm_stops_sleep_sounds(hass: HomeAssistant, calls, freezer):
     assert hass.states.get("switch.bedroom_sleep_sounds").state == "off"
     assert ringing(hass).state == "on"
     await _teardown(hass, entry)
+
+
+@pytest.mark.parametrize(("features", "seeks"), [(512 | 4 | 2, [1200.0]), (512 | 4, [])])
+async def test_random_start_on_a_player_that_can_seek(hass: HomeAssistant, calls, freezer, monkeypatch, features, seeks):
+    seek_calls = async_mock_service(hass, "media_player", "media_seek")
+    monkeypatch.setattr("custom_components.wake_alarm.runner.random.random", lambda: 0.5)
+    freezer.move_to(at(14, 21))
+    entry = await _setup(hass, _alarm())
+    await tick(hass, freezer, at(15, 6, 50))  # sound starts
+    assert seek_calls == []  # duration not known yet
+    hass.states.async_set(PLAYER, "playing", {"volume_level": 0.05, "supported_features": features, "media_duration": 3600})
+    await tick(hass, freezer, at(15, 6, 50, 20))
+    # Needed: sound lead 10 + escalation 10 = 20 min of a 60 min file → 0.5 × 40 min.
+    assert [c.data["seek_position"] for c in seek_calls] == seeks
+    await tick(hass, freezer, at(15, 6, 50, 40))
+    assert len(seek_calls) == len(seeks)  # once per run
+    await _teardown(hass, entry)

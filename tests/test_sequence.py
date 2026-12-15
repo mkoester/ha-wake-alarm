@@ -108,3 +108,11 @@ def test_sleep_sounds_fade_out_and_stop():
     assert sleep_step(plan, at(22, 15), None, playing=True)[0] == [SetVolume(0.2)]
     assert sleep_step(plan, at(22, 30), None, playing=True) == ([StopMedia()], None)
     assert sleep_step(plan, at(22, 10), Event.STOP, playing=True) == ([StopMedia()], None)
+
+
+def test_seek_position():
+    from custom_components.wake_alarm.sequence import seek_position
+
+    assert seek_position(3600, 1200, 0.5) == 1200.0  # anywhere in the first 40 of 60 min
+    assert seek_position(3600, 1200, 0.0) == 0.0
+    assert seek_position(600, 1200, 0.9) == 0.0  # shorter than needed: from the start

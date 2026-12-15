@@ -277,7 +277,9 @@ class ClockCoordinator:
         a = self.alarm(alarm_id)
         self.alarm_run = AlarmRun(alarm_id, AlarmPlan.from_settings(ring, a), self._notify)
         media = {"sound": a.get(CONF_SOUND), "alarm": a.get(CONF_ALARM_SOUND) or a.get(CONF_SOUND)}
-        self._alarm_runner = self._launch(media, self.alarm_run.step, "alarm", self._alarm_finished)
+        plan = self.alarm_run.plan
+        needed = {"sound": (plan.escalate_at - plan.sound_from).total_seconds()}
+        self._alarm_runner = self._launch(media, self.alarm_run.step, "alarm", self._alarm_finished, needed)
         self._notify()
 
     @callback
@@ -317,7 +319,9 @@ class ClockCoordinator:
         def step(now: datetime, event: Event | None, playing: bool, light_ok: bool):
             return sleep_step(plan, now, event, playing)
 
-        self._sleep_runner = self._launch({"sleep": o.get(CONF_SLEEP_SOUND)}, step, "sleep", self._sleep_finished)
+        self._sleep_runner = self._launch(
+            {"sleep": o.get(CONF_SLEEP_SOUND)}, step, "sleep", self._sleep_finished, {"sleep": plan.duration.total_seconds()}
+        )
         self._notify()
 
     @callback
@@ -330,8 +334,10 @@ class ClockCoordinator:
         self._sleep_runner = None
         self._notify()
 
-    def _launch(self, media, step, name: str, finished: CALLBACK_TYPE) -> Runner:
-        runner = Runner(self.hass, self.entry.data[CONF_PLAYER], self.entry.data.get(CONF_LIGHT), media, step)
+    def _launch(self, media, step, name: str, finished: CALLBACK_TYPE, seek_needed: dict[str, float]) -> Runner:
+        runner = Runner(
+            self.hass, self.entry.data[CONF_PLAYER], self.entry.data.get(CONF_LIGHT), media, step, seek_needed
+        )
         task = self.entry.async_create_background_task(
             self.hass, runner.run(), f"{DOMAIN} {self.entry.title} {name}"
         )

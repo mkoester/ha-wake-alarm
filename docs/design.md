@@ -79,6 +79,24 @@ on the same clock stops it.
   checked against SHA-256 sums pinned in the code. A failed download leaves the clock working with the
   user's own sounds. Only the small alarm tone could live in the repo.
 
+## Random start (seek)
+
+On a player that lists `SEEK` in its supported features, the wake-up sound and the sleep sound
+start at a random point, once per run. The player reports `media_duration` only once playback has
+started, so the seek happens one step later, while the volume is still at its lowest. The point is
+chosen so that the rest of the file lasts the whole phase (`sequence.seek_position`). A file that is
+too short starts at 0. A restart after the file ends plays from 0. Players without `SEEK` (ESPHome,
+so the Voice PE) need files with the random start rendered in.
+
+## Phone as backup ringer (planned)
+
+The companion apps give Home Assistant no media player for arbitrary files, so a phone cannot do
+the fade. It can ring, though: Android through a notification on the alarm stream (it also breaks
+through do-not-disturb), iOS through a critical notification. **Check these against the companion
+app docs before building.** Plan: per clock, an optional notify target that rings when the real
+alarm starts, or later if no one has stopped it, and is cleared by Stop and Snooze. A clock with only a
+phone and no speaker is out of scope.
+
 ## Services
 
 `wake_alarm.create` (clock, time, weekdays, label, … returns the alarm id), `set_enabled`, `skip`
@@ -123,6 +141,15 @@ and no area, the reply asks which one. Replies name days by calendar day ("heute
    - A one-off alarm switches itself off when it starts.
    - Without an alarm sound the wake-up sound is used for the alarm too; without any sound the
      run is light-only. "Random from a folder" comes with the bundled sounds (phase 5).
-4. Voice.
+4. Voice. **Done 2026-12-15.** Decisions made on the way:
+   - Only the sentences of Home Assistant's language are registered (German or English, otherwise English),
+     so Speech-to-Phrase does not train foreign phrases.
+   - Every set of days is its own trigger, because a trigger does not report which `(a|b)` alternative matched.
+   - Numbers are parsed from digits or number words, so it works with and without Speech-to-Phrase lists.
+   - "Weck mich …" for an alarm that already exists with that time and those days switches it on
+     instead of adding a duplicate.
+   - Without a known room, questions cover every clock, stop and snooze go to the ringing clock, and
+     changes are refused unless there is only one clock.
 5. Bundled sounds and `SOUNDS.md`, hassfest and HACS validation in CI, first release.
-6. Later: a phone-style alarm list card.
+6. Phone as backup ringer.
+7. Later: a phone-style alarm list card.

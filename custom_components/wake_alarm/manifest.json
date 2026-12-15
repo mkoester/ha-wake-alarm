@@ -3,10 +3,14 @@
   "name": "Wake Alarm",
   "codeowners": [],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": [
+    "conversation"
+  ],
   "documentation": "https://github.com/mkoester/ha-wake-alarm",
   "integration_type": "hub",
   "iot_class": "calculated",
-  "requirements": ["holidays>=0.106"],
+  "requirements": [
+    "holidays>=0.106"
+  ],
   "version": "0.0.0"
 }

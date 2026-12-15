@@ -212,3 +212,15 @@ def sleep_step(plan: SleepPlan, now: datetime, event: Event | None, playing: boo
     if not playing:
         cmds.append(Play("sleep"))
     return cmds, min(now + FADE_TICK, end)
+
+
+# --- random start ------------------------------------------------------------------
+
+
+def seek_position(duration_s: float, needed_s: float, fraction: float) -> float:
+    """Where to start a sound so that it lasts `needed_s` without restarting.
+
+    `fraction` in [0, 1) picks the point (the caller passes a random number). A file not
+    longer than what is needed starts at the beginning.
+    """
+    return round(max(0.0, duration_s - needed_s) * fraction, 1)

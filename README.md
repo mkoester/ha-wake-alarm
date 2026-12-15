@@ -15,3 +15,28 @@ ramps up during the minutes before the alarm time, then a real alarm rings until
 ## License
 
 Code: MIT. Bundled audio files keep their own licences, listed in `SOUNDS.md`.
+
+## Voice
+
+Sentences are registered in Home Assistant's language (German or English, otherwise English) and
+answered by the alarm clock in the voice satellite's room. Without a room, questions cover every clock;
+changes need the room, unless there is only one clock.
+
+| German | English |
+|---|---|
+| Weck mich [morgen / werktags / am Wochenende / täglich / montags …] um 6 Uhr 30 | Wake me up [tomorrow / on weekdays / …] at 6 30 |
+| Schalte den Wecker um 6 Uhr 30 an / aus | Turn on / off the alarm at 6 30 |
+| Lösch den Wecker um 6 Uhr 30 | Delete the alarm at 6 30 |
+| Überspring den nächsten Wecker | Skip the next alarm |
+| Überspring den Wecker um 6 Uhr 30 die nächsten drei Male | Skip the alarm at 6 30 the next three times |
+| Wann klingelt mein Wecker? Welche Wecker sind gestellt? | When does my alarm ring? Which alarms are set? |
+| Wecker aus, Ich bin wach / Schlummern, Noch ein paar Minuten | Stop the alarm, I am awake / Snooze, A few more minutes |
+| Schlafgeräusche an / aus | Sleep sounds on / off |
+
+**Speech-to-Phrase** trains on these sentences by itself, but it needs word lists for the numbers in
+them. Copy [`examples/speech-to-phrase/<language>/sentences.yaml`](examples/speech-to-phrase) to
+`/share/speech-to-phrase/custom_sentences/<language>/sentences.yaml` and restart Speech-to-Phrase. If you
+already have lists named `stunde`/`minute` (or `hour`/`minute`), merge them rather than replace them.
+
+Sentence triggers are global: if you have automations of your own that use the same sentences, disable
+them, or two answers will compete.

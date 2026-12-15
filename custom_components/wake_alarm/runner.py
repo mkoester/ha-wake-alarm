@@ -7,13 +7,14 @@ from collections.abc import Callable, Mapping
 from contextlib import suppress
 from datetime import datetime
 import logging
+import random
 from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from .sequence import Command, Event, Play, SetLight, SetVolume, StopMedia
+from .sequence import Command, Event, Play, SetLight, SetVolume, StopMedia, seek_position
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -21,6 +22,7 @@ _LOGGER = logging.getLogger(__name__)
 _PLAYING = frozenset({"playing", "buffering"})
 # Lights in these modes cannot take a colour temperature.
 _NO_COLOR_TEMP = frozenset({"onoff", "brightness", "unknown"})
+SUPPORT_SEEK = 2  # MediaPlayerEntityFeature.SEEK
 
 type StepFn = Callable[[datetime, Event | None, bool, bool], tuple[list[Command], datetime | None]]
 
@@ -40,12 +42,19 @@ class Runner:
         light: str | None,
         media: Mapping[str, Mapping[str, Any] | None],
         step: StepFn,
+        seek_needed: Mapping[str, float] | None = None,
     ) -> None:
         self.hass = hass
         self.player = player
         self.light = light
         self._media = media
         self._step = step
+        # Kind → seconds the sound must last. Those sounds start at a random point on a
+        # player that can seek; the file plays from the start until the player reports
+        # its duration, so the seek happens one step after playback starts.
+        self._seek_needed = seek_needed or {}
+        self._to_seek: str | None = None
+        self._seeked: set[str] = set()
         self._event: Event | None = None
         self._wake = asyncio.Event()
 
@@ -63,6 +72,7 @@ class Runner:
                 cmds, next_at = self._step(now, event, self._playing(), self._light_ok())
                 for cmd in cmds:
                     await self._execute(cmd)
+                await self._maybe_seek()
                 if next_at is None:
                     return
                 if self._event is None:
@@ -89,6 +99,20 @@ class Runner:
         state = self.hass.states.get(self.light)
         return state is not None and state.state not in ("unavailable", "unknown")
 
+    async def _maybe_seek(self) -> None:
+        kind = self._to_seek
+        if kind is None or not self._playing():
+            return
+        if not (self._attr(self.player, "supported_features") or 0) & SUPPORT_SEEK:
+            self._to_seek = None
+            return
+        if not (duration := self._attr(self.player, "media_duration")):
+            return  # not known yet: try at the next step
+        self._to_seek = None
+        position = seek_position(float(duration), self._seek_needed[kind], random.random())
+        if position > 0:
+            await self._call("media_player", "media_seek", {"seek_position": position})
+
     async def _execute(self, cmd: Command) -> None:
         match cmd:
             case SetLight(brightness_pct=pct, kelvin=kelvin, transition=transition):
@@ -102,6 +126,9 @@ class Runner:
                 if (media := self._media.get(kind)) is None:
                     _LOGGER.debug("No %s sound configured: skipping playback", kind)
                     return
+                if kind in self._seek_needed and kind not in self._seeked:
+                    self._seeked.add(kind)  # only the first start; a restart after the end plays from 0
+                    self._to_seek = kind
                 await self._call(
                     "media_player",
                     "play_media",
@@ -111,6 +138,7 @@ class Runner:
                     },
                 )
             case StopMedia():
+                self._to_seek = None
                 await self._call("media_player", "media_stop", {})
 
     async def _call(self, domain: str, service: str, data: dict[str, Any], entity_id: str | None = None) -> None:

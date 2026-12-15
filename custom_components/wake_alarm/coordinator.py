@@ -1,7 +1,9 @@
-"""One alarm clock: its alarms' next ring times, skip counts, and the timer that advances them.
+"""One alarm clock: when its alarms ring, the timer that starts them, and what is running.
 
-Phase 2 scope: no ringing yet. When an occurrence is due, a skipped one is used up; the
-ring sequence plugs in at `_occurrence_due` in phase 3.
+Each alarm has one *pending* occurrence: its next ring time that has not been handled.
+An occurrence is handled when its sequence starts (ring - lead): it is either used up by
+a skip or rung. Remembering the handled ring time matters because the ring time itself is
+still ahead during the lead, so "the next occurrence from now" would find it again.
 """
 
 from __future__ import annotations
@@ -17,17 +19,32 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_ALARM_SOUND,
+    CONF_AUTO_OFF,
     CONF_COUNTRY,
     CONF_ENABLED,
+    CONF_ESCALATION,
+    CONF_LIGHT,
+    CONF_LIGHT_LEAD,
+    CONF_PLAYER,
     CONF_SKIP_HOLIDAYS,
+    CONF_SLEEP_DURATION,
+    CONF_SLEEP_SOUND,
+    CONF_SLEEP_VOLUME_END,
+    CONF_SLEEP_VOLUME_START,
+    CONF_SOUND,
+    CONF_SOUND_LEAD,
     CONF_SUBDIVISION,
     CONF_TIME,
     CONF_WEEKDAYS,
     DOMAIN,
+    SLEEP_DEFAULTS,
     SUBENTRY_ALARM,
     WEEKDAYS,
 )
+from .runner import Runner
 from .schedule import next_occurrence
+from .sequence import AlarmPlan, AlarmState, Event, Phase, SleepPlan, alarm_step, sleep_step, start_time
 
 if TYPE_CHECKING:
     from . import WakeAlarmConfigEntry
@@ -48,6 +65,23 @@ def _holiday_calendar(country: str, subdivision: str | None, year: int) -> Conta
     return holidays.country_holidays(country, subdiv=subdivision, years=range(year, year + 2))
 
 
+class AlarmRun:
+    """The state of one ringing alarm, stepped by its Runner."""
+
+    def __init__(self, alarm_id: str, plan: AlarmPlan, on_change: CALLBACK_TYPE) -> None:
+        self.alarm_id = alarm_id
+        self.plan = plan
+        self.state = AlarmState()
+        self._on_change = on_change
+
+    def step(self, now: datetime, event: Event | None, playing: bool, light_ok: bool):
+        before = self.state
+        self.state, cmds, next_at = alarm_step(self.plan, self.state, now, event, playing, light_ok)
+        if self.state != before:  # phase or snooze count: the ringing entity shows both
+            self._on_change()
+        return cmds, next_at
+
+
 class ClockCoordinator:
     def __init__(
         self,
@@ -65,9 +99,13 @@ class ClockCoordinator:
         self._clock_data = dict(entry.data)
         self._alarm_ids = self._current_alarm_ids()
         self._listeners: list[CALLBACK_TYPE] = []
-        self._due: dict[str, datetime] = {}
+        self._pending: dict[str, tuple[datetime, datetime]] = {}  # alarm → (ring, start)
+        self._handled: dict[str, datetime] = {}  # alarm → ring time already started or skipped
         self._unsub_timer: CALLBACK_TYPE | None = None
         self.clock_device_id: str | None = None
+        self.alarm_run: AlarmRun | None = None
+        self._alarm_runner: Runner | None = None
+        self._sleep_runner: Runner | None = None
 
     @classmethod
     async def create(cls, hass: HomeAssistant, entry: WakeAlarmConfigEntry) -> ClockCoordinator:
@@ -94,6 +132,10 @@ class ClockCoordinator:
             sid for sid, sub in self.entry.subentries.items() if sub.subentry_type == SUBENTRY_ALARM
         )
 
+    @property
+    def alarm_ids(self) -> frozenset[str]:
+        return self._alarm_ids
+
     def needs_reload(self) -> bool:
         return self._current_alarm_ids() != self._alarm_ids or dict(self.entry.data) != self._clock_data
 
@@ -103,18 +145,21 @@ class ClockCoordinator:
     def skip_count(self, alarm_id: str) -> int:
         return self._state[SKIP_COUNTS].get(alarm_id, 0)
 
-    def _occurrence(self, alarm_id: str, now: datetime, skip_count: int) -> datetime | None:
+    @property
+    def has_light(self) -> bool:
+        return bool(self.entry.data.get(CONF_LIGHT))
+
+    def _occurrence(self, alarm_id: str, now: datetime, skip: int) -> datetime | None:
+        """The ring time `skip` occurrences after the pending one."""
         a = self.alarm(alarm_id)
         if not a.get(CONF_ENABLED, True):
             return None
-        return next_occurrence(
-            now,
-            time.fromisoformat(a[CONF_TIME]),
-            weekday_set(a[CONF_WEEKDAYS]),
-            a.get(CONF_SKIP_HOLIDAYS, False),
-            self._holidays,
-            skip_count,
-        )
+        at, days = time.fromisoformat(a[CONF_TIME]), weekday_set(a[CONF_WEEKDAYS])
+        holidays = (a.get(CONF_SKIP_HOLIDAYS, False), self._holidays)
+        first = next_occurrence(now, at, days, *holidays)
+        if first is not None and first == self._handled.get(alarm_id):
+            skip += 1
+        return next_occurrence(now, at, days, *holidays, skip_count=skip)
 
     def next_ring(self, alarm_id: str) -> datetime | None:
         """When this alarm actually rings next, after its skips."""
@@ -123,6 +168,14 @@ class ClockCoordinator:
     def next_clock_ring(self) -> datetime | None:
         rings = [r for aid in self._alarm_ids if (r := self.next_ring(aid)) is not None]
         return min(rings, default=None)
+
+    @property
+    def ringing(self) -> bool:
+        return self._alarm_runner is not None
+
+    @property
+    def sleep_sounds_on(self) -> bool:
+        return self._sleep_runner is not None
 
     # --- writing -------------------------------------------------------------
 
@@ -135,8 +188,11 @@ class ClockCoordinator:
     @callback
     def set_skip_count(self, alarm_id: str, count: int) -> None:
         self._state[SKIP_COUNTS][alarm_id] = max(0, count)
-        self._store.async_delay_save(lambda: self._state, 1)
+        self._save()
         self.refresh()
+
+    def _save(self) -> None:
+        self._store.async_delay_save(lambda: self._state, 1)
 
     # --- timer and listeners ---------------------------------------------------
 
@@ -146,48 +202,138 @@ class ClockCoordinator:
         return lambda: self._listeners.remove(update)
 
     @callback
+    def _notify(self) -> None:
+        for update in list(self._listeners):
+            update()
+
+    @callback
     def start(self) -> None:
         self.refresh()
 
     @callback
-    def stop(self) -> None:
+    def shutdown(self) -> None:
+        """On unload. Running sequences are background tasks of the entry, cancelled with it."""
+        self._cancel_timer()
+
+    @callback
+    def _cancel_timer(self) -> None:
         if self._unsub_timer:
             self._unsub_timer()
             self._unsub_timer = None
 
     @callback
     def refresh(self) -> None:
-        """Recompute what is due next, re-arm the timer, update the entities."""
-        self.stop()
+        """Recompute the pending occurrences, re-arm the timer, update the entities."""
+        self._cancel_timer()
         now = dt_util.now()
-        # The timer fires at each alarm's next *raw* occurrence, skipped or not, so that a
-        # skipped occurrence is counted off when it passes.
-        self._due = {
-            aid: due for aid in self._alarm_ids if (due := self._occurrence(aid, now, 0)) is not None
-        }
+        self._pending = {}
+        for aid in self._alarm_ids:
+            if (ring := self._occurrence(aid, now, 0)) is not None:
+                a = self.alarm(aid)
+                self._pending[aid] = (ring, start_time(ring, a[CONF_LIGHT_LEAD], a[CONF_SOUND_LEAD], self.has_light))
         midnight = dt_util.start_of_local_day(now + timedelta(days=1))
-        self._unsub_timer = async_track_point_in_time(
-            self.hass, self._async_timer, min([*self._due.values(), midnight])
-        )
-        for update in list(self._listeners):
-            update()
+        # A start already in the past (an alarm set inside its lead time) fires at once.
+        fire_at = min([*(start for _, start in self._pending.values()), midnight])
+        self._unsub_timer = async_track_point_in_time(self.hass, self._async_timer, fire_at)
+        self._notify()
 
     async def _async_timer(self, scheduled: datetime) -> None:
         # `scheduled` is when the timer was meant to fire, not now: a late timer (after
-        # downtime, or one armed for midnight) must still count every occurrence it slept through.
+        # downtime, or one armed for midnight) must still handle every start it slept through.
         self._unsub_timer = None
         now = dt_util.now()
         if now.year + 1 not in getattr(self._holidays, "years", {now.year + 1}):
             self._holidays = await self._load_holidays(self.hass, self.entry)
-        for aid, due in self._due.items():
-            if due <= now:
-                self._occurrence_due(aid)
+        for aid, (ring, start) in sorted(self._pending.items(), key=lambda kv: kv[1][0]):
+            if start <= now:
+                self._handled[aid] = ring
+                self._occurrence_due(aid, ring, now)
         self.refresh()
 
     @callback
-    def _occurrence_due(self, alarm_id: str) -> None:
+    def _occurrence_due(self, alarm_id: str, ring: datetime, now: datetime) -> None:
         if skips := self.skip_count(alarm_id):
-            _LOGGER.debug("Alarm %s: occurrence skipped, %d left", alarm_id, skips - 1)
+            _LOGGER.debug("Alarm %s: occurrence at %s skipped, %d left", alarm_id, ring, skips - 1)
             self._state[SKIP_COUNTS][alarm_id] = skips - 1
-            self._store.async_delay_save(lambda: self._state, 1)
-        # Phase 3: otherwise ring (and disable a one-off alarm afterwards).
+            self._save()
+            return
+        a = self.alarm(alarm_id)
+        if now >= ring + timedelta(minutes=a[CONF_ESCALATION] + a[CONF_AUTO_OFF]):
+            # Only a timer that fired hours late gets here: the whole run would be over.
+            _LOGGER.info("Alarm %s: occurrence at %s is long past, not ringing", alarm_id, ring)
+            return
+        if not a[CONF_WEEKDAYS]:
+            self.update_alarm(alarm_id, **{CONF_ENABLED: False})  # a one-off alarm is used up
+        self.start_alarm(alarm_id, ring)
+
+    # --- running -----------------------------------------------------------------
+
+    @callback
+    def start_alarm(self, alarm_id: str, ring: datetime) -> None:
+        if self._alarm_runner is not None:
+            _LOGGER.warning("Alarm %s not started: another alarm of this clock is ringing", alarm_id)
+            return
+        self.stop_sleep_sounds()
+        a = self.alarm(alarm_id)
+        self.alarm_run = AlarmRun(alarm_id, AlarmPlan.from_settings(ring, a), self._notify)
+        media = {"sound": a.get(CONF_SOUND), "alarm": a.get(CONF_ALARM_SOUND) or a.get(CONF_SOUND)}
+        self._alarm_runner = self._launch(media, self.alarm_run.step, "alarm", self._alarm_finished)
+        self._notify()
+
+    @callback
+    def _alarm_finished(self) -> None:
+        self._alarm_runner = None
+        self.alarm_run = None
+        self._notify()
+
+    def snooze(self) -> bool:
+        """False if no alarm is running or the snooze limit is reached."""
+        if self._alarm_runner is None or self.alarm_run is None:
+            return False
+        state, plan = self.alarm_run.state, self.alarm_run.plan
+        if state.phase is Phase.SNOOZED or state.snoozes >= plan.max_snoozes:
+            return False
+        self._alarm_runner.send(Event.SNOOZE)
+        return True
+
+    def stop_alarm(self) -> bool:
+        if self._alarm_runner is None:
+            return False
+        self._alarm_runner.send(Event.STOP)
+        return True
+
+    @callback
+    def start_sleep_sounds(self) -> None:
+        if self._sleep_runner is not None or self._alarm_runner is not None:
+            return
+        o = {**SLEEP_DEFAULTS, **self.entry.options}
+        plan = SleepPlan(
+            dt_util.now(),
+            timedelta(minutes=o[CONF_SLEEP_DURATION]),
+            o[CONF_SLEEP_VOLUME_START],
+            o[CONF_SLEEP_VOLUME_END],
+        )
+
+        def step(now: datetime, event: Event | None, playing: bool, light_ok: bool):
+            return sleep_step(plan, now, event, playing)
+
+        self._sleep_runner = self._launch({"sleep": o.get(CONF_SLEEP_SOUND)}, step, "sleep", self._sleep_finished)
+        self._notify()
+
+    @callback
+    def stop_sleep_sounds(self) -> None:
+        if self._sleep_runner is not None:
+            self._sleep_runner.send(Event.STOP)
+
+    @callback
+    def _sleep_finished(self) -> None:
+        self._sleep_runner = None
+        self._notify()
+
+    def _launch(self, media, step, name: str, finished: CALLBACK_TYPE) -> Runner:
+        runner = Runner(self.hass, self.entry.data[CONF_PLAYER], self.entry.data.get(CONF_LIGHT), media, step)
+        task = self.entry.async_create_background_task(
+            self.hass, runner.run(), f"{DOMAIN} {self.entry.title} {name}"
+        )
+        task.add_done_callback(lambda _: finished())
+        return runner

@@ -1,4 +1,4 @@
-"""Alarm on/off."""
+"""Alarm on/off, and a clock's sleep sounds."""
 
 from __future__ import annotations
 
@@ -10,12 +10,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import WakeAlarmConfigEntry
 from .const import CONF_ENABLED
-from .entity import AlarmEntity, add_alarm_entities
+from .entity import AlarmEntity, ClockEntity, add_alarm_entities
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: WakeAlarmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
+    async_add_entities([SleepSounds(entry.runtime_data, "sleep_sounds")])
     add_alarm_entities(entry, async_add_entities, lambda c, aid: [AlarmEnabledSwitch(c, aid, "enabled")])
 
 
@@ -31,3 +32,19 @@ class AlarmEnabledSwitch(AlarmEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         self.coordinator.update_alarm(self.alarm_id, **{CONF_ENABLED: False})
+
+
+class SleepSounds(ClockEntity, SwitchEntity):
+    """On starts the fading falling-asleep sound; off stops it and restores the volume."""
+
+    _attr_icon = "mdi:sleep"
+
+    @property
+    def is_on(self) -> bool:
+        return self.coordinator.sleep_sounds_on
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        self.coordinator.start_sleep_sounds()
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        self.coordinator.stop_sleep_sounds()

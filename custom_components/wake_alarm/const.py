@@ -54,3 +54,15 @@ ALARM_DEFAULTS: dict[str, object] = {
     CONF_VOLUME_END: 0.5,
     CONF_VOLUME_ALARM: 0.7,
 }
+
+# Sleep sounds: per clock, in the clock's options next to the alarm defaults.
+CONF_SLEEP_SOUND = "sleep_sound"
+CONF_SLEEP_DURATION = "sleep_duration_min"
+CONF_SLEEP_VOLUME_START = "sleep_volume_start"
+CONF_SLEEP_VOLUME_END = "sleep_volume_end"
+SLEEP_SECTION = {"sleep": (CONF_SLEEP_SOUND, CONF_SLEEP_DURATION, CONF_SLEEP_VOLUME_START, CONF_SLEEP_VOLUME_END)}
+SLEEP_DEFAULTS: dict[str, object] = {
+    CONF_SLEEP_DURATION: 30,
+    CONF_SLEEP_VOLUME_START: 0.35,
+    CONF_SLEEP_VOLUME_END: 0.05,
+}

@@ -1,0 +1,110 @@
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from custom_components.wake_alarm.const import ALARM_DEFAULTS
+from custom_components.wake_alarm.sequence import (
+    AlarmPlan,
+    AlarmState,
+    Event,
+    Phase,
+    Play,
+    SetLight,
+    SetVolume,
+    SleepPlan,
+    StopMedia,
+    alarm_step,
+    sleep_step,
+    start_time,
+)
+
+TZ = ZoneInfo("Europe/Berlin")
+RING = datetime(2026, 12, 15, 7, 0, tzinfo=TZ)
+PLAN = AlarmPlan.from_settings(RING, {**ALARM_DEFAULTS, "max_snoozes": 1})  # leads 30/10, escalation 10, snooze 9, auto-off 30
+
+
+def at(h, m, s=0):
+    return datetime(2026, 12, 15, h, m, s, tzinfo=TZ)
+
+
+def kinds(cmds):
+    return [type(c).__name__ for c in cmds]
+
+
+def test_start_time_counts_the_light_only_if_there_is_one():
+    assert start_time(RING, 30, 10, has_light=True) == at(6, 30)
+    assert start_time(RING, 30, 10, has_light=False) == at(6, 50)
+
+
+def test_full_run_fade_alarm_snooze_auto_off():
+    s = AlarmState()
+
+    # 06:30: light only, warm and at 1 %; the next step comes after one tick.
+    s, cmds, nxt = alarm_step(PLAN, s, at(6, 30), None, playing=False, light_ok=True)
+    assert cmds == [SetLight(1, 2200, 20.0)]
+    assert nxt == at(6, 30, 20)
+
+    # 06:49:50: the next step is pulled forward to the sound start.
+    _, _, nxt = alarm_step(PLAN, s, at(6, 49, 50), None, playing=False, light_ok=True)
+    assert nxt == at(6, 50)
+
+    # 06:50: the sound joins at the start volume and is started.
+    s, cmds, _ = alarm_step(PLAN, s, at(6, 50), None, playing=False, light_ok=True)
+    assert kinds(cmds) == ["SetLight", "SetVolume", "Play"]
+    assert cmds[1:] == [SetVolume(0.05), Play("sound")]
+
+    # Already playing: no restart.
+    _, cmds, _ = alarm_step(PLAN, s, at(6, 55), None, playing=True, light_ok=True)
+    assert Play("sound") not in cmds
+
+    # 07:05: held at full between the alarm time and the escalation.
+    s, cmds, _ = alarm_step(PLAN, s, at(7, 5), None, playing=True, light_ok=True)
+    assert cmds == [SetLight(100, 4000, 20.0), SetVolume(0.5)]
+
+    # 07:10: escalation. The nature sound stops, the alarm rings loud with a cold light.
+    s, cmds, _ = alarm_step(PLAN, s, at(7, 10), None, playing=True, light_ok=True)
+    assert s.phase is Phase.ALARM
+    assert cmds == [StopMedia(), SetLight(100, 5000, 0), SetVolume(0.7), Play("alarm")]
+
+    # Snooze: silence for 9 minutes.
+    s, cmds, nxt = alarm_step(PLAN, s, at(7, 11), Event.SNOOZE, playing=True, light_ok=True)
+    assert (s.phase, s.snoozes, cmds, nxt) == (Phase.SNOOZED, 1, [StopMedia()], at(7, 20))
+
+    # 07:20: rings again; a second snooze is over the limit of one and changes nothing.
+    s, cmds, _ = alarm_step(PLAN, s, at(7, 20), None, playing=False, light_ok=True)
+    assert s.phase is Phase.ALARM and Play("alarm") in cmds
+    s2, cmds, _ = alarm_step(PLAN, s, at(7, 21), Event.SNOOZE, playing=True, light_ok=True)
+    assert s2 == s and cmds == []
+
+    # The alarm restarts its sound if it ended, and stops by itself after auto-off (30 min).
+    _, cmds, _ = alarm_step(PLAN, s, at(7, 30), None, playing=False, light_ok=True)
+    assert cmds == [Play("alarm")]
+    s, cmds, nxt = alarm_step(PLAN, s, at(7, 50), None, playing=True, light_ok=True)
+    assert (s.phase, cmds, nxt) == (Phase.DONE, [StopMedia()], None)
+
+
+def test_stop_ends_any_phase():
+    for state in (AlarmState(), AlarmState(Phase.ALARM, 0, at(7, 40)), AlarmState(Phase.SNOOZED, 1, at(7, 20))):
+        s, cmds, nxt = alarm_step(PLAN, state, at(7, 12), Event.STOP, playing=True, light_ok=True)
+        assert (s.phase, cmds, nxt) == (Phase.DONE, [StopMedia()], None)
+
+
+def test_snooze_during_the_fade_postpones_into_the_alarm():
+    s, cmds, nxt = alarm_step(PLAN, AlarmState(), at(6, 55), Event.SNOOZE, playing=True, light_ok=True)
+    assert (s.phase, nxt) == (Phase.SNOOZED, at(7, 4))
+    s, _, _ = alarm_step(PLAN, s, at(7, 4), None, playing=False, light_ok=True)
+    assert s.phase is Phase.ALARM
+
+
+def test_without_light_it_runs_sound_only():
+    _, cmds, _ = alarm_step(PLAN, AlarmState(), at(6, 55), None, playing=False, light_ok=False)
+    assert not any(isinstance(c, SetLight) for c in cmds)
+    _, cmds, _ = alarm_step(PLAN, AlarmState(), at(7, 10), None, playing=False, light_ok=False)
+    assert cmds == [StopMedia(), SetVolume(0.7), Play("alarm")]
+
+
+def test_sleep_sounds_fade_out_and_stop():
+    plan = SleepPlan(at(22, 0), timedelta(minutes=30), 0.35, 0.05)
+    assert sleep_step(plan, at(22, 0), None, playing=False) == ([SetVolume(0.35), Play("sleep")], at(22, 0, 20))
+    assert sleep_step(plan, at(22, 15), None, playing=True)[0] == [SetVolume(0.2)]
+    assert sleep_step(plan, at(22, 30), None, playing=True) == ([StopMedia()], None)
+    assert sleep_step(plan, at(22, 10), Event.STOP, playing=True) == ([StopMedia()], None)

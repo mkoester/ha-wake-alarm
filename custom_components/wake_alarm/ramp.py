@@ -6,6 +6,7 @@ from datetime import datetime
 
 KELVIN_START = 2200
 KELVIN_END = 4000
+KELVIN_ALARM = 5000  # the real alarm: full and cold
 # Brightness follows p ** GAMMA: a linear ramp looks too bright too early.
 GAMMA = 2.2
 

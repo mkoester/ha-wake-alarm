@@ -114,7 +114,15 @@ and no area, the reply asks which one. Replies name days by calendar day ("heute
 1. Scaffold, `schedule.py` and `ramp.py` with tests, the voice spike. **Done 2026-12-15.**
 2. Config flow (clock) and subentry flow (alarm) with area-filtered targets, plus entities. **Done 2026-12-15**
    (tested against HA 2026.10.4, the newest the test harness ships).
-3. Coordinator, ring sequence, sleep sounds, services.
+3. Coordinator, ring sequence, sleep sounds, services. **Done 2026-12-15.** Decisions made on the way:
+   - The sequence is a pure step function (`sequence.py`); `runner.py` only executes its commands.
+   - An occurrence is *handled* (rung or skipped) at its start time, not its ring time. The handled
+     ring time is remembered, because during the lead the ring time is still ahead and would be
+     found again.
+   - Snooze during the fade postpones straight into the alarm. A snooze over the limit changes nothing.
+   - A one-off alarm switches itself off when it starts.
+   - Without an alarm sound the wake-up sound is used for the alarm too; without any sound the
+     run is light-only. "Random from a folder" comes with the bundled sounds (phase 5).
 4. Voice.
 5. Bundled sounds and `SOUNDS.md`, hassfest and HACS validation in CI, first release.
 6. Later: a phone-style alarm list card.

@@ -77,6 +77,18 @@
               "volume_end": "Wake-up sound, end",
               "volume_alarm": "Alarm"
             }
+          },
+          "sleep": {
+            "name": "Sleep sounds",
+            "data": {
+              "sleep_sound": "Sound",
+              "sleep_duration_min": "Duration",
+              "sleep_volume_start": "Volume at the start",
+              "sleep_volume_end": "Volume at the end"
+            },
+            "data_description": {
+              "sleep_sound": "Fades out and stops. Empty: a bundled nature sound."
+            }
           }
         },
         "description": "New alarms start with these values. Existing alarms keep theirs."
@@ -211,11 +223,91 @@
     "switch": {
       "enabled": {
         "name": "Enabled"
+      },
+      "sleep_sounds": {
+        "name": "Sleep sounds"
       }
     },
     "time": {
       "time": {
         "name": "Time"
+      }
+    },
+    "binary_sensor": {
+      "ringing": {
+        "name": "Alarm running"
+      }
+    },
+    "button": {
+      "snooze": {
+        "name": "Snooze"
+      },
+      "stop": {
+        "name": "Stop alarm"
+      }
+    }
+  },
+  "services": {
+    "create": {
+      "name": "Create alarm",
+      "description": "Adds an alarm to a clock with the clock's defaults.",
+      "fields": {
+        "clock": {
+          "name": "Clock",
+          "description": "Name or entry id. Can be left out if there is only one."
+        },
+        "time": {
+          "name": "Time",
+          "description": "When it rings."
+        },
+        "weekdays": {
+          "name": "Days",
+          "description": "None: rings once."
+        },
+        "label": {
+          "name": "Name",
+          "description": "Default: the time."
+        }
+      }
+    },
+    "delete": {
+      "name": "Delete alarm",
+      "description": "Removes an alarm.",
+      "fields": {
+        "alarm_id": {
+          "name": "Alarm id",
+          "description": "As returned by create or list."
+        }
+      }
+    },
+    "list": {
+      "name": "List alarms",
+      "description": "All alarms, soonest first.",
+      "fields": {
+        "clock": {
+          "name": "Clock",
+          "description": "Only this clock's alarms."
+        }
+      }
+    },
+    "snooze": {
+      "name": "Snooze",
+      "description": "Snoozes the running alarm.",
+      "fields": {
+        "clock": {
+          "name": "Clock",
+          "description": "Can be left out if there is only one."
+        }
+      }
+    },
+    "stop": {
+      "name": "Stop alarm",
+      "description": "Stops the running alarm.",
+      "fields": {
+        "clock": {
+          "name": "Clock",
+          "description": "Can be left out if there is only one."
+        }
       }
     }
   }

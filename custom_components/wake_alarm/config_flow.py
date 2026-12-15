@@ -51,6 +51,10 @@ from .const import (
     CONF_MAX_SNOOZES,
     CONF_PLAYER,
     CONF_SKIP_HOLIDAYS,
+    CONF_SLEEP_DURATION,
+    CONF_SLEEP_SOUND,
+    CONF_SLEEP_VOLUME_END,
+    CONF_SLEEP_VOLUME_START,
     CONF_SNOOZE,
     CONF_SOUND,
     CONF_SOUND_LEAD,
@@ -63,6 +67,8 @@ from .const import (
     DEFAULT_TIME,
     DOMAIN,
     SECTIONS,
+    SLEEP_DEFAULTS,
+    SLEEP_SECTION,
     SUBENTRY_ALARM,
     WEEKDAYS,
 )
@@ -131,8 +137,16 @@ _FIELDS: dict[str, Any] = {
     CONF_VOLUME_END: _volume(),
     CONF_VOLUME_ALARM: _volume(),
 }
-_OPTIONAL = frozenset({CONF_SOUND, CONF_ALARM_SOUND})  # empty: the bundled sounds (phase 5)
-_INT_FIELDS = frozenset({CONF_LIGHT_LEAD, CONF_SOUND_LEAD, CONF_ESCALATION, CONF_SNOOZE, CONF_MAX_SNOOZES, CONF_AUTO_OFF})
+_FIELDS |= {
+    CONF_SLEEP_SOUND: _SOUND,
+    CONF_SLEEP_DURATION: _minutes(5, 120),
+    CONF_SLEEP_VOLUME_START: _volume(),
+    CONF_SLEEP_VOLUME_END: _volume(),
+}
+_OPTIONAL = frozenset({CONF_SOUND, CONF_ALARM_SOUND, CONF_SLEEP_SOUND})  # empty: the bundled sounds (phase 5)
+_INT_FIELDS = frozenset(
+    {CONF_LIGHT_LEAD, CONF_SOUND_LEAD, CONF_ESCALATION, CONF_SNOOZE, CONF_MAX_SNOOZES, CONF_AUTO_OFF, CONF_SLEEP_DURATION}
+)
 
 
 def _key(name: str, values: Mapping[str, Any]) -> probatio.Marker:
@@ -142,7 +156,10 @@ def _key(name: str, values: Mapping[str, Any]) -> probatio.Marker:
 
 
 def alarm_schema(values: Mapping[str, Any], *, per_alarm: bool) -> probatio.Schema:
-    """The alarm form, pre-filled from `values`. Without `per_alarm`: the defaults form."""
+    """The alarm form, pre-filled from `values`.
+
+    Without `per_alarm`: the clock's options, i.e. the defaults for new alarms plus the sleep sounds.
+    """
     fields: dict[Any, Any] = {}
     if per_alarm:
         fields[probatio.Required(CONF_LABEL, default=values.get(CONF_LABEL, ""))] = TextSelector()
@@ -155,7 +172,8 @@ def alarm_schema(values: Mapping[str, Any], *, per_alarm: bool) -> probatio.Sche
     fields[probatio.Required(CONF_SKIP_HOLIDAYS, default=values[CONF_SKIP_HOLIDAYS])] = BooleanSelector()
     if per_alarm:
         fields[probatio.Required(CONF_ENABLED, default=values.get(CONF_ENABLED, True))] = BooleanSelector()
-    for name, keys in SECTIONS.items():
+    sections = SECTIONS if per_alarm else SECTIONS | SLEEP_SECTION
+    for name, keys in sections.items():
         inner = probatio.Schema({_key(k, values): _FIELDS[k] for k in keys})
         fields[probatio.Required(name)] = section(inner, {"collapsed": True})
     return probatio.Schema(fields)
@@ -163,7 +181,7 @@ def alarm_schema(values: Mapping[str, Any], *, per_alarm: bool) -> probatio.Sche
 
 def alarm_data(user_input: Mapping[str, Any]) -> dict[str, Any]:
     """Submitted form → stored data: flat, minutes as int, weekdays in calendar order."""
-    data = flatten(dict(user_input), SECTIONS)
+    data = flatten(dict(user_input), SECTIONS | SLEEP_SECTION)
     for k in _INT_FIELDS & data.keys():
         data[k] = int(data[k])
     if CONF_WEEKDAYS in data:
@@ -172,7 +190,7 @@ def alarm_data(user_input: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def defaults_for(entry: ConfigEntry) -> dict[str, Any]:
-    return {**ALARM_DEFAULTS, **entry.options}
+    return {**ALARM_DEFAULTS, **SLEEP_DEFAULTS, **entry.options}
 
 
 # --- flows -----------------------------------------------------------------------
@@ -260,7 +278,7 @@ class WakeAlarmConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     def _create(self) -> ConfigFlowResult:
-        return self.async_create_entry(title=self._title, data=self._data, options=dict(ALARM_DEFAULTS))
+        return self.async_create_entry(title=self._title, data=self._data, options={**ALARM_DEFAULTS, **SLEEP_DEFAULTS})
 
     @staticmethod
     @callback

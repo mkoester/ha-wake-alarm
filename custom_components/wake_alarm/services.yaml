@@ -1,0 +1,41 @@
+create:
+  fields:
+    clock:
+      example: Bedroom
+      selector:
+        text:
+    time:
+      required: true
+      example: "06:30:00"
+      selector:
+        time:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          translation_key: weekdays
+          options: [mon, tue, wed, thu, fri, sat, sun]
+    label:
+      selector:
+        text:
+delete:
+  fields:
+    alarm_id:
+      required: true
+      selector:
+        text:
+list:
+  fields:
+    clock:
+      selector:
+        text:
+snooze:
+  fields:
+    clock:
+      selector:
+        text:
+stop:
+  fields:
+    clock:
+      selector:
+        text:

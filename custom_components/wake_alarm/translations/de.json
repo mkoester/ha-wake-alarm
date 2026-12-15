@@ -77,6 +77,18 @@
               "volume_end": "Weckklang, Ende",
               "volume_alarm": "Alarm"
             }
+          },
+          "sleep": {
+            "name": "Schlafgeräusche",
+            "data": {
+              "sleep_sound": "Klang",
+              "sleep_duration_min": "Dauer",
+              "sleep_volume_start": "Lautstärke am Anfang",
+              "sleep_volume_end": "Lautstärke am Ende"
+            },
+            "data_description": {
+              "sleep_sound": "Wird leiser und hört dann auf. Leer: ein mitgelieferter Naturklang."
+            }
           }
         },
         "description": "Neue Wecker starten mit diesen Werten. Bestehende behalten ihre."
@@ -211,11 +223,91 @@
     "switch": {
       "enabled": {
         "name": "Aktiv"
+      },
+      "sleep_sounds": {
+        "name": "Schlafgeräusche"
       }
     },
     "time": {
       "time": {
         "name": "Uhrzeit"
+      }
+    },
+    "binary_sensor": {
+      "ringing": {
+        "name": "Wecker läuft"
+      }
+    },
+    "button": {
+      "snooze": {
+        "name": "Schlummern"
+      },
+      "stop": {
+        "name": "Wecker aus"
+      }
+    }
+  },
+  "services": {
+    "create": {
+      "name": "Wecker stellen",
+      "description": "Legt einen Wecker mit den Vorgaben des Weckers an.",
+      "fields": {
+        "clock": {
+          "name": "Wecker",
+          "description": "Name oder Entry-ID. Kann fehlen, wenn es nur einen gibt."
+        },
+        "time": {
+          "name": "Uhrzeit",
+          "description": "Wann er klingelt."
+        },
+        "weekdays": {
+          "name": "Tage",
+          "description": "Keiner: klingelt einmal."
+        },
+        "label": {
+          "name": "Name",
+          "description": "Vorgabe: die Uhrzeit."
+        }
+      }
+    },
+    "delete": {
+      "name": "Wecker löschen",
+      "description": "Entfernt einen Wecker.",
+      "fields": {
+        "alarm_id": {
+          "name": "Wecker-ID",
+          "description": "Wie von „Wecker stellen“ oder „Wecker auflisten“ geliefert."
+        }
+      }
+    },
+    "list": {
+      "name": "Wecker auflisten",
+      "description": "Alle Wecker, der nächste zuerst.",
+      "fields": {
+        "clock": {
+          "name": "Wecker",
+          "description": "Nur die Wecker dieses Raums."
+        }
+      }
+    },
+    "snooze": {
+      "name": "Schlummern",
+      "description": "Lässt den laufenden Wecker schlummern.",
+      "fields": {
+        "clock": {
+          "name": "Wecker",
+          "description": "Kann fehlen, wenn es nur einen gibt."
+        }
+      }
+    },
+    "stop": {
+      "name": "Wecker aus",
+      "description": "Beendet den laufenden Wecker.",
+      "fields": {
+        "clock": {
+          "name": "Wecker",
+          "description": "Kann fehlen, wenn es nur einen gibt."
+        }
       }
     }
   }

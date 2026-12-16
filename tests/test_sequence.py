@@ -35,10 +35,18 @@ def test_start_time_counts_the_light_only_if_there_is_one():
     assert start_time(RING, 30, 10, has_light=False) == at(6, 50)
 
 
+def test_light_start_setting_and_its_default_for_older_alarms():
+    brighter = AlarmPlan.from_settings(RING, {**ALARM_DEFAULTS, "light_start_pct": 2.0})
+    _, cmds, _ = alarm_step(brighter, AlarmState(), at(6, 30), None, playing=False, light_ok=True)
+    assert cmds == [SetLight(5, 2200, 20.0)]
+    older = {k: v for k, v in ALARM_DEFAULTS.items() if k != "light_start_pct"}
+    assert AlarmPlan.from_settings(RING, older).light_start_pct == 0.4
+
+
 def test_full_run_fade_alarm_snooze_auto_off():
     s = AlarmState()
 
-    # 06:30: light only, warm and at 1 %; the next step comes after one tick.
+    # 06:30: light only, warm and at its lowest step; the next step comes after one tick.
     s, cmds, nxt = alarm_step(PLAN, s, at(6, 30), None, playing=False, light_ok=True)
     assert cmds == [SetLight(1, 2200, 20.0)]
     assert nxt == at(6, 30, 20)
@@ -58,12 +66,12 @@ def test_full_run_fade_alarm_snooze_auto_off():
 
     # 07:05: held at full between the alarm time and the escalation.
     s, cmds, _ = alarm_step(PLAN, s, at(7, 5), None, playing=True, light_ok=True)
-    assert cmds == [SetLight(100, 4000, 20.0), SetVolume(0.5)]
+    assert cmds == [SetLight(255, 4000, 20.0), SetVolume(0.5)]
 
     # 07:10: escalation. The nature sound stops, the alarm rings loud with a cold light.
     s, cmds, _ = alarm_step(PLAN, s, at(7, 10), None, playing=True, light_ok=True)
     assert s.phase is Phase.ALARM
-    assert cmds == [StopMedia(), SetLight(100, 5000, 0), SetVolume(0.7), Play("alarm")]
+    assert cmds == [StopMedia(), SetLight(255, 5000, 0), SetVolume(0.7), Play("alarm")]
 
     # Snooze: silence for 9 minutes.
     s, cmds, nxt = alarm_step(PLAN, s, at(7, 11), Event.SNOOZE, playing=True, light_ok=True)

@@ -78,6 +78,15 @@
               "volume_alarm": "Alarm"
             }
           },
+          "light": {
+            "name": "Licht",
+            "data": {
+              "light_start_pct": "Licht startet mit"
+            },
+            "data_description": {
+              "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat."
+            }
+          },
           "sleep": {
             "name": "Schlafgeräusche",
             "data": {
@@ -143,6 +152,15 @@
                 "volume_end": "Weckklang, Ende",
                 "volume_alarm": "Alarm"
               }
+            },
+            "light": {
+              "name": "Licht",
+              "data": {
+                "light_start_pct": "Licht startet mit"
+              },
+              "data_description": {
+                "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat."
+              }
             }
           }
         },
@@ -186,6 +204,15 @@
                 "volume_start": "Weckklang, Anfang",
                 "volume_end": "Weckklang, Ende",
                 "volume_alarm": "Alarm"
+              }
+            },
+            "light": {
+              "name": "Licht",
+              "data": {
+                "light_start_pct": "Licht startet mit"
+              },
+              "data_description": {
+                "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat."
               }
             }
           }

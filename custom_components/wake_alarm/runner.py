@@ -115,8 +115,8 @@ class Runner:
 
     async def _execute(self, cmd: Command) -> None:
         match cmd:
-            case SetLight(brightness_pct=pct, kelvin=kelvin, transition=transition):
-                data: dict[str, Any] = {"brightness_pct": pct, "transition": transition}
+            case SetLight(brightness=level, kelvin=kelvin, transition=transition):
+                data: dict[str, Any] = {"brightness": level, "transition": transition}
                 if set(self._attr(self.light, "supported_color_modes") or ()) - _NO_COLOR_TEMP:
                     data["color_temp_kelvin"] = kelvin
                 await self._call("light", "turn_on", data, self.light)

@@ -14,9 +14,11 @@ from enum import StrEnum
 from typing import Any
 
 from .const import (
+    ALARM_DEFAULTS,
     CONF_AUTO_OFF,
     CONF_ESCALATION,
     CONF_LIGHT_LEAD,
+    CONF_LIGHT_START,
     CONF_MAX_SNOOZES,
     CONF_SNOOZE,
     CONF_SOUND_LEAD,
@@ -24,7 +26,7 @@ from .const import (
     CONF_VOLUME_END,
     CONF_VOLUME_START,
 )
-from .ramp import KELVIN_ALARM, brightness_pct, color_temp_kelvin, progress, volume
+from .ramp import KELVIN_ALARM, brightness, color_temp_kelvin, progress, volume
 
 FADE_TICK = timedelta(seconds=20)  # one light/volume step
 ALARM_TICK = timedelta(seconds=5)  # how soon a stopped alarm sound restarts
@@ -47,7 +49,7 @@ class Event(StrEnum):
 
 @dataclass(frozen=True)
 class SetLight:
-    brightness_pct: int
+    brightness: int  # 1..255
     kelvin: int
     transition: float
 
@@ -85,6 +87,7 @@ class AlarmPlan:
     volume_start: float
     volume_end: float
     volume_alarm: float
+    light_start_pct: float
 
     @classmethod
     def from_settings(cls, ring: datetime, s: Mapping[str, Any]) -> AlarmPlan:
@@ -102,6 +105,7 @@ class AlarmPlan:
             volume_start=s[CONF_VOLUME_START],
             volume_end=s[CONF_VOLUME_END],
             volume_alarm=s[CONF_VOLUME_ALARM],
+            light_start_pct=s.get(CONF_LIGHT_START, ALARM_DEFAULTS[CONF_LIGHT_START]),
         )
 
     @property
@@ -169,7 +173,7 @@ def _fade(plan: AlarmPlan, now: datetime, playing: bool, light_ok: bool) -> list
     cmds: list[Command] = []
     if light_ok and now >= plan.light_from:
         p = progress(now, plan.light_from, plan.ring)
-        cmds.append(SetLight(brightness_pct(p), color_temp_kelvin(p), FADE_TICK.total_seconds()))
+        cmds.append(SetLight(brightness(p, plan.light_start_pct), color_temp_kelvin(p), FADE_TICK.total_seconds()))
     if now >= plan.sound_from:
         q = progress(now, plan.sound_from, plan.ring)
         cmds.append(SetVolume(volume(q, plan.volume_start, plan.volume_end)))
@@ -187,7 +191,7 @@ def _next_fade_step(plan: AlarmPlan, now: datetime) -> datetime:
 def _ring(plan: AlarmPlan, state: AlarmState, now: datetime, light_ok: bool) -> Step:
     cmds: list[Command] = [StopMedia()]
     if light_ok:
-        cmds.append(SetLight(100, KELVIN_ALARM, 0))
+        cmds.append(SetLight(255, KELVIN_ALARM, 0))
     cmds += [SetVolume(plan.volume_alarm), Play("alarm")]
     return AlarmState(Phase.ALARM, state.snoozes, now + plan.auto_off), cmds, now + ALARM_TICK
 

@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from custom_components.wake_alarm.ramp import brightness_pct, color_temp_kelvin, progress, volume
+from custom_components.wake_alarm.ramp import brightness, color_temp_kelvin, progress, volume
 
 T0 = datetime(2026, 12, 15, 6, 30)
 T1 = T0 + timedelta(minutes=30)
@@ -27,9 +27,15 @@ def test_progress_zero_span_is_full_at_once():
 
 
 def test_brightness_curve():
-    assert brightness_pct(0.0) == 1  # on, not off
-    assert brightness_pct(1.0) == 100
-    assert brightness_pct(0.5) == 22  # 100 * 0.5 ** 2.2 = 21.8: dimmer than linear
+    assert brightness(0.0, 0.4) == 1  # the lowest step: on, not off
+    assert brightness(1.0, 0.4) == 255
+    assert brightness(0.5, 0.0) == 55  # 255 * 0.5 ** 2.2 = 55.5: dimmer than linear
+
+
+def test_brightness_starts_at_the_setting():
+    assert brightness(0.0, 0.0) == 1  # never off, even from 0 %
+    assert brightness(0.0, 2.0) == 5  # 255 * 0.02 = 5.1
+    assert brightness(0.5, 2.0) == 59  # the curve runs from the start level, not from 0
 
 
 def test_kelvin_and_volume_ends():

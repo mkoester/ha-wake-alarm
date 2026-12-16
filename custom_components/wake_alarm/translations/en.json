@@ -78,6 +78,15 @@
               "volume_alarm": "Alarm"
             }
           },
+          "light": {
+            "name": "Light",
+            "data": {
+              "light_start_pct": "Light starts at"
+            },
+            "data_description": {
+              "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has."
+            }
+          },
           "sleep": {
             "name": "Sleep sounds",
             "data": {
@@ -143,6 +152,15 @@
                 "volume_end": "Wake-up sound, end",
                 "volume_alarm": "Alarm"
               }
+            },
+            "light": {
+              "name": "Light",
+              "data": {
+                "light_start_pct": "Light starts at"
+              },
+              "data_description": {
+                "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has."
+              }
             }
           }
         },
@@ -186,6 +204,15 @@
                 "volume_start": "Wake-up sound, start",
                 "volume_end": "Wake-up sound, end",
                 "volume_alarm": "Alarm"
+              }
+            },
+            "light": {
+              "name": "Light",
+              "data": {
+                "light_start_pct": "Light starts at"
+              },
+              "data_description": {
+                "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has."
               }
             }
           }

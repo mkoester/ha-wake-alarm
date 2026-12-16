@@ -48,6 +48,7 @@ from .const import (
     CONF_LABEL,
     CONF_LIGHT,
     CONF_LIGHT_LEAD,
+    CONF_LIGHT_START,
     CONF_MAX_SNOOZES,
     CONF_PLAYER,
     CONF_SKIP_HOLIDAYS,
@@ -136,6 +137,9 @@ _FIELDS: dict[str, Any] = {
     CONF_VOLUME_START: _volume(),
     CONF_VOLUME_END: _volume(),
     CONF_VOLUME_ALARM: _volume(),
+    CONF_LIGHT_START: NumberSelector(
+        NumberSelectorConfig(min=0.4, max=20, step=0.1, unit_of_measurement="%", mode=NumberSelectorMode.BOX)
+    ),
 }
 _FIELDS |= {
     CONF_SLEEP_SOUND: _SOUND,
@@ -152,7 +156,8 @@ _INT_FIELDS = frozenset(
 def _key(name: str, values: Mapping[str, Any]) -> probatio.Marker:
     if name in _OPTIONAL:
         return probatio.Optional(name, description={"suggested_value": values.get(name)})
-    return probatio.Required(name, default=values[name])
+    # An alarm stored before a field existed has no value for it: offer the default.
+    return probatio.Required(name, default=values.get(name, ALARM_DEFAULTS.get(name)))
 
 
 def alarm_schema(values: Mapping[str, Any], *, per_alarm: bool) -> probatio.Schema:

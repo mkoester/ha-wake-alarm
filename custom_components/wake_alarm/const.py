@@ -30,12 +30,14 @@ CONF_AUTO_OFF = "auto_off_min"
 CONF_VOLUME_START = "volume_start"
 CONF_VOLUME_END = "volume_end"
 CONF_VOLUME_ALARM = "volume_alarm"
+CONF_LIGHT_START = "light_start_pct"
 
 # Form sections: how the alarm form groups its fields. Stored data is flat.
 SECTIONS: dict[str, tuple[str, ...]] = {
     "sounds": (CONF_SOUND, CONF_ALARM_SOUND),
     "timing": (CONF_LIGHT_LEAD, CONF_SOUND_LEAD, CONF_ESCALATION, CONF_SNOOZE, CONF_MAX_SNOOZES, CONF_AUTO_OFF),
     "volume": (CONF_VOLUME_START, CONF_VOLUME_END, CONF_VOLUME_ALARM),
+    "light": (CONF_LIGHT_START,),
 }
 
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # index = date.weekday()
@@ -53,6 +55,8 @@ ALARM_DEFAULTS: dict[str, object] = {
     CONF_VOLUME_START: 0.05,
     CONF_VOLUME_END: 0.5,
     CONF_VOLUME_ALARM: 0.7,
+    # The lowest step a light has (1 of 255). Alarms stored before this setting existed use it too.
+    CONF_LIGHT_START: 0.4,
 }
 
 # Sleep sounds: per clock, in the clock's options next to the alarm defaults.

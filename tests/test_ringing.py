@@ -94,12 +94,12 @@ async def test_morning_fade_then_stop(hass: HomeAssistant, calls, freezer):
     freezer.move_to(at(14, 21))
     entry = await _setup(hass, _alarm())
 
-    # 06:30, light lead 30 min: the light starts warm at 1 %.
+    # 06:30, light lead 30 min: the light starts warm at its lowest step.
     await tick(hass, freezer, at(15, 6, 30))
     assert ringing(hass).state == "on"
     assert ringing(hass).attributes["phase"] == "fade"
     assert calls["light"][-1].data == {
-        "entity_id": LIGHT, "brightness_pct": 1, "transition": 20.0, "color_temp_kelvin": 2200
+        "entity_id": LIGHT, "brightness": 1, "transition": 20.0, "color_temp_kelvin": 2200
     }
     assert calls["play"] == []
 
@@ -130,7 +130,7 @@ async def test_escalation_snooze_limit(hass: HomeAssistant, calls, freezer):
     assert ringing(hass).attributes["phase"] == "alarm"
     assert calls["play"][-1].data["media_content_id"] == BELL["media_content_id"]
     assert calls["volume"][-1].data["volume_level"] == 0.7
-    assert calls["light"][-1].data["brightness_pct"] == 100
+    assert calls["light"][-1].data["brightness"] == 255
 
     first = await hass.services.async_call(DOMAIN, "snooze", {}, blocking=True, return_response=True)
     await settle(hass)

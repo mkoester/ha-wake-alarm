@@ -12,7 +12,7 @@ hard-coded player and one light. It worked but could not grow.
   subdivision and, in its options flow, the **defaults for new alarms**.
 - **Alarm = config subentry** of its clock, so adding, editing and deleting are native UI flows. Fields:
   label, time, weekdays (empty means once), skip public holidays, enabled, sound (a media item or "random
-  from a folder"), volumes (start, end, alarm), light lead, sound lead, escalation delay, snooze length,
+  from a folder"), volumes (start, end, alarm), light start level, light lead, sound lead, escalation delay, snooze length,
   max snoozes, auto-off. New alarms are pre-filled from the clock's defaults.
 - **Runtime state** goes in a `helpers.storage.Store`: skip count, last random sound, and whether a
   one-off alarm has been used up. Changing these must not reload the entry.
@@ -46,9 +46,11 @@ set inside its lead time starts at once.
 
 ## Ring sequence: `sequence.py`
 
-1. **Fade:** the light runs from 1 % warm to full neutral (`ramp.brightness_pct` with gamma 2.2, and
+1. **Fade:** the light runs from the alarm's start level, warm, to full neutral (`ramp.brightness` with gamma 2.2, and
    `ramp.color_temp_kelvin`). The sound runs from the start volume to the end volume (`ramp.volume`). Both
    reach full at the alarm time and step every ~20 s.
+   The start level defaults to 0.4 %, the lowest of a light's 255 steps. The light gets raw `brightness`,
+   because `brightness_pct` stops at 1 %, which a first test found too bright (2026-12-16).
 2. **Hold:** both stay at full until stop, or until the escalation delay is over.
 3. **Alarm:** the alarm sound at the alarm volume, with the light full and cold. Snooze pauses it for the snooze
    length, up to max snoozes. A round with no reaction ends after auto-off.

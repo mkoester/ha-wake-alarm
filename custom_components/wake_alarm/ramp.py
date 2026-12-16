@@ -21,9 +21,14 @@ def progress(now: datetime, start: datetime, end: datetime) -> float:
     return min(max((now - start).total_seconds() / span, 0.0), 1.0)
 
 
-def brightness_pct(p: float) -> int:
-    """Light level for progress `p`; never below 1, so the light is on."""
-    return max(1, round(100 * p**GAMMA))
+def brightness(p: float, start_pct: float) -> int:
+    """Light level (1..255) for progress `p`, from `start_pct` to full.
+
+    Raw steps rather than percent: `brightness_pct` cannot go below 1 % (2.55 steps), which is
+    too bright for the first minutes in a dark bedroom. Never below 1, so the light is on.
+    """
+    s = start_pct / 100
+    return max(1, round(255 * (s + (1 - s) * p**GAMMA)))
 
 
 def color_temp_kelvin(p: float) -> int:

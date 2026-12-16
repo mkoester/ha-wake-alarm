@@ -11,14 +11,18 @@
       },
       "targets": {
         "title": "Devices",
-        "description": "Suitable devices in {area}: {players} media player(s), {lights} dimmable light(s). If there are none, every one is listed. Pick at least one.",
+        "description": "Suitable devices in {area}: {players} media player(s), {lights} dimmable light(s), {presence} presence sensor(s). Pick a media player, a light or both; the presence sensor is optional.",
         "data": {
           "player": "Media player",
-          "light": "Light"
+          "light": "Light",
+          "presence": "Presence sensor (optional)",
+          "show_all": "Show devices from all areas"
         },
         "data_description": {
           "player": "Plays the wake-up sound and the alarm. Without one, the alarm is light-only.",
-          "light": "Dimmable. Without one, the alarm runs sound-only."
+          "light": "Dimmable. Without one, the alarm runs sound-only.",
+          "presence": "If it says nobody is there when an alarm would start, that alarm does not ring. Unavailable counts as present, so a broken sensor never stops an alarm.",
+          "show_all": "The area only suggests. Tick and continue to pick from every area."
         }
       },
       "reconfigure": {
@@ -31,14 +35,18 @@
       },
       "reconfigure_targets": {
         "title": "Devices",
-        "description": "Suitable devices in {area}: {players} media player(s), {lights} dimmable light(s). If there are none, every one is listed. Pick at least one.",
+        "description": "Suitable devices in {area}: {players} media player(s), {lights} dimmable light(s), {presence} presence sensor(s). Pick a media player, a light or both; the presence sensor is optional.",
         "data": {
           "player": "Media player",
-          "light": "Light"
+          "light": "Light",
+          "presence": "Presence sensor (optional)",
+          "show_all": "Show devices from all areas"
         },
         "data_description": {
           "player": "Plays the wake-up sound and the alarm. Without one, the alarm is light-only.",
-          "light": "Dimmable. Without one, the alarm runs sound-only."
+          "light": "Dimmable. Without one, the alarm runs sound-only.",
+          "presence": "If it says nobody is there when an alarm would start, that alarm does not ring. Unavailable counts as present, so a broken sensor never stops an alarm.",
+          "show_all": "The area only suggests. Tick and continue to pick from every area."
         }
       },
       "holidays": {

@@ -10,7 +10,8 @@ ramps up during the minutes before the alarm time, then a real alarm rings until
 > authors accept no responsibility for missed alarms or anything that follows from them (see the
 > [licence](LICENSE)). Where waking up matters, keep an independent alarm as a backup.
 
-- alarm clocks as devices, each with a media player, a dimmable light or both, suggested from its room's devices
+- alarm clocks as devices, each with a media player, a dimmable light or both, suggested from its room's devices (any other room's work too)
+- an optional presence gate: if the sensor says nobody is there when an alarm would start, it does not ring
 - any number of alarms per clock, each with its own weekdays, sound, lead times, volumes, light levels and snooze
 - a dashboard card for daily use: times, days, on/off, skip, stop and snooze
 - skip public holidays, skip the next *n* occurrences
@@ -25,7 +26,9 @@ and restart Home Assistant. Without HACS: copy `custom_components/gentle_wake` i
 `config/custom_components/` and restart.
 
 Then *Settings → Devices & services → Add integration → Gentle Wake*: give the clock a name, pick its
-room, then a media player, a dimmable light or both. *Reconfigure* changes these later. Add alarms from
+room, then a media player, a dimmable light or both, and optionally a presence sensor. The room's
+devices are offered first; *Show devices from all areas* lists every one. *Reconfigure* changes these
+later. An unavailable presence sensor counts as present, so a broken sensor never silences an alarm. Add alarms from
 the clock's entry (*Add alarm*) or the card; the clock's options hold the defaults for new alarms and the
 sleep sounds.
 

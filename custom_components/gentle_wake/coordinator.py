@@ -20,15 +20,16 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_LABEL,
     CONF_ALARM_SOUND,
     CONF_AUTO_OFF,
     CONF_COUNTRY,
     CONF_ENABLED,
     CONF_ESCALATION,
+    CONF_LABEL,
     CONF_LIGHT,
     CONF_LIGHT_LEAD,
     CONF_PLAYER,
+    CONF_PRESENCE,
     CONF_SKIP_HOLIDAYS,
     CONF_SLEEP_DURATION,
     CONF_SLEEP_SOUND,
@@ -48,6 +49,7 @@ from .runner import Runner
 from .schedule import next_occurrence
 from .sounds import ALARM, NATURE
 from .sequence import AlarmPlan, AlarmState, Event, Phase, SleepPlan, alarm_step, sleep_step, start_time
+from .targets import is_present
 
 if TYPE_CHECKING:
     from . import GentleWakeConfigEntry
@@ -152,6 +154,13 @@ class ClockCoordinator:
     @property
     def has_light(self) -> bool:
         return bool(self.entry.data.get(CONF_LIGHT))
+
+    def someone_present(self) -> bool:
+        """The presence gate; without one, always. Unavailable counts as present (`targets.is_present`)."""
+        if not (gate := self.entry.data.get(CONF_PRESENCE)):
+            return True
+        state = self.hass.states.get(gate)
+        return is_present(state.state if state else None)
 
     @property
     def has_player(self) -> bool:
@@ -273,6 +282,10 @@ class ClockCoordinator:
             return
         if not a[CONF_WEEKDAYS]:
             self.update_alarm(alarm_id, **{CONF_ENABLED: False})  # a one-off alarm is used up
+        if not self.someone_present():
+            _LOGGER.info("Alarm %s: occurrence at %s not rung, %s says nobody is there",
+                         alarm_id, ring, self.entry.data[CONF_PRESENCE])
+            return
         self.start_alarm(alarm_id, ring)
 
     # --- running -----------------------------------------------------------------

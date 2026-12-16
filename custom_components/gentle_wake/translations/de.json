@@ -11,14 +11,18 @@
       },
       "targets": {
         "title": "Geräte",
-        "description": "Passende Geräte in {area}: {players} Mediaplayer, {lights} dimmbare Leuchte(n). Gibt es keine, stehen alle zur Wahl. Wähle mindestens eins.",
+        "description": "Passende Geräte in {area}: {players} Mediaplayer, {lights} dimmbare Leuchte(n), {presence} Anwesenheitssensor(en). Wähle einen Mediaplayer, ein Licht oder beides; der Anwesenheitssensor ist optional.",
         "data": {
           "player": "Mediaplayer",
-          "light": "Licht"
+          "light": "Licht",
+          "presence": "Anwesenheitssensor (optional)",
+          "show_all": "Geräte aus allen Räumen zeigen"
         },
         "data_description": {
           "player": "Spielt den Weckklang und den Alarm. Ohne Mediaplayer weckt der Wecker nur mit Licht.",
-          "light": "Dimmbar. Ohne Licht weckt der Wecker nur mit Klang."
+          "light": "Dimmbar. Ohne Licht weckt der Wecker nur mit Klang.",
+          "presence": "Meldet er beim Start eines Weckers, dass niemand da ist, klingelt dieser Wecker nicht. Nicht verfügbar zählt als anwesend, ein defekter Sensor verhindert also nie einen Wecker.",
+          "show_all": "Der Raum ist nur ein Vorschlag. Anhaken und weiter, um aus allen Räumen zu wählen."
         }
       },
       "reconfigure": {
@@ -31,14 +35,18 @@
       },
       "reconfigure_targets": {
         "title": "Geräte",
-        "description": "Passende Geräte in {area}: {players} Mediaplayer, {lights} dimmbare Leuchte(n). Gibt es keine, stehen alle zur Wahl. Wähle mindestens eins.",
+        "description": "Passende Geräte in {area}: {players} Mediaplayer, {lights} dimmbare Leuchte(n), {presence} Anwesenheitssensor(en). Wähle einen Mediaplayer, ein Licht oder beides; der Anwesenheitssensor ist optional.",
         "data": {
           "player": "Mediaplayer",
-          "light": "Licht"
+          "light": "Licht",
+          "presence": "Anwesenheitssensor (optional)",
+          "show_all": "Geräte aus allen Räumen zeigen"
         },
         "data_description": {
           "player": "Spielt den Weckklang und den Alarm. Ohne Mediaplayer weckt der Wecker nur mit Licht.",
-          "light": "Dimmbar. Ohne Licht weckt der Wecker nur mit Klang."
+          "light": "Dimmbar. Ohne Licht weckt der Wecker nur mit Klang.",
+          "presence": "Meldet er beim Start eines Weckers, dass niemand da ist, klingelt dieser Wecker nicht. Nicht verfügbar zählt als anwesend, ein defekter Sensor verhindert also nie einen Wecker.",
+          "show_all": "Der Raum ist nur ein Vorschlag. Anhaken und weiter, um aus allen Räumen zu wählen."
         }
       },
       "holidays": {

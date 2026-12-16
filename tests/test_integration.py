@@ -54,6 +54,8 @@ async def test_clock_flow_suggests_room_devices(hass: HomeAssistant, berlin):
     add("media_player", "kitchen_speaker", kitchen, {"supported_features": 512 | 4})
     lamp = add("light", "bed_lamp", bedroom, {"supported_color_modes": ["color_temp"]})
     add("light", "bed_plug", bedroom, {"supported_color_modes": ["onoff"]})
+    bed = add("binary_sensor", "bed_occupancy", bedroom, {"device_class": "occupancy"})
+    add("binary_sensor", "bed_window", bedroom, {"device_class": "window"})
 
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert _schema_field(result, "name") is not None
@@ -61,11 +63,24 @@ async def test_clock_flow_suggests_room_devices(hass: HomeAssistant, berlin):
     assert result["step_id"] == "targets"
     assert _schema_field(result, "player").config["include_entities"] == [speaker]
     assert _schema_field(result, "light").config["include_entities"] == [lamp]
+    assert _schema_field(result, "presence").config["include_entities"] == [bed]
 
-    # Neither a player nor a light: refused on the form.
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    # Neither a player nor a light: refused on the form. A presence sensor alone is not a target.
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"presence": bed})
     assert result["errors"] == {"base": "no_target"}
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"player": speaker, "light": lamp})
+
+    # "Show all": the same step again, every area's entities, and the switch is gone.
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"show_all": True})
+    assert result["step_id"] == "targets" and not result["errors"]
+    player_cfg = _schema_field(result, "player").config
+    assert "include_entities" not in player_cfg and player_cfg["domain"] == ["media_player"]
+    with pytest.raises(KeyError):
+        _schema_field(result, "show_all")
+
+    kitchen_speaker = "media_player.kitchen_speaker"  # another room
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"player": kitchen_speaker, "light": lamp, "presence": bed}
+    )
     assert result["step_id"] == "holidays"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"country": "DE"})
     assert result["step_id"] == "subdivision"
@@ -73,7 +88,8 @@ async def test_clock_flow_suggests_room_devices(hass: HomeAssistant, berlin):
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Alarm"
     assert result["data"] == {
-        "area": bedroom.id, "player": speaker, "light": lamp, "country": "DE", "subdivision": "BE"
+        "area": bedroom.id, "player": kitchen_speaker, "light": lamp, "presence": bed,
+        "country": "DE", "subdivision": "BE",
     }
 
     # The clock's device is placed in its room.
@@ -95,7 +111,6 @@ async def test_clock_flow_suggests_room_devices(hass: HomeAssistant, berlin):
     )
     flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"name": "Kitchen alarm", "area": kitchen.id})
     assert flow["step_id"] == "reconfigure_targets"
-    kitchen_speaker = "media_player.kitchen_speaker"
     assert _schema_field(flow, "player").config["include_entities"] == [kitchen_speaker]
     flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"player": kitchen_speaker})
     assert flow["type"] is FlowResultType.ABORT and flow["reason"] == "reconfigure_successful"

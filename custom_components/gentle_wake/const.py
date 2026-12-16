@@ -10,6 +10,8 @@ CONF_NAME = "name"
 CONF_AREA = "area"
 CONF_PLAYER = "player"
 CONF_LIGHT = "light"
+CONF_PRESENCE = "presence"  # optional gate: absent at the start, the occurrence does not ring
+CONF_SHOW_ALL = "show_all"  # form only: list entities from every area
 CONF_COUNTRY = "country"
 CONF_SUBDIVISION = "subdivision"
 

@@ -29,13 +29,21 @@ hard-coded player and one light. It worked but could not grow.
 
 - A clock is a virtual device with a **name** (default "Wecker" in German, "Alarm" otherwise), an
   **area**, and a **media player, a dimmable light, or both**. At least one of the two is required. There
-  can be any number of clocks per area; the area only filters the suggested players and lights and
-  places the device. Voice picks the first clock in the satellite's area.
+  can be any number of clocks per area. Voice picks the first clock in the satellite's area.
+- **The area suggests, it does not restrict (2026-12-16).** The device step first offers the area's
+  fitting entities. A "show devices from all areas" switch brings the step back with every entity of the
+  domain, for a speaker in the hall or a lamp assigned to no area.
+- **Presence gate (optional, 2026-12-16):** an entity that says someone is there, suggested from the area's
+  occupancy, presence and motion binary sensors, or any `binary_sensor`, `person` or `device_tracker`.
+  Present means `on` or `home`. It is checked once, when an occurrence's sequence would start. Absent: the
+  occurrence is handled without ringing (a one-off alarm is used up all the same) and logged. **Unavailable
+  or unknown counts as present:** a missed alarm is worse than an unneeded one.
 - A light-only clock fades the light and, at escalation, switches it to full and cold. It has no sleep
   sounds, and its start time counts only the light lead.
 - The clock's **reconfigure** flow changes the name, area, player and light. It moves the device to the
   new area. A change to the clock's data reloads the entry.
 
+## Entities
 
 Each alarm is a device under the clock, with entities: `switch` enabled, `time` alarm time, `sensor` next ring (timestamp),
 `number` skip count. Per clock: `sensor` next alarm (the earliest of its alarms), `binary_sensor`

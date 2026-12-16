@@ -46,14 +46,16 @@ from .const import (
     CONF_ENABLED,
     CONF_ESCALATION,
     CONF_LABEL,
-    CONF_NAME,
     CONF_LIGHT,
-    CONF_LIGHT_LEAD,
     CONF_LIGHT_END,
+    CONF_LIGHT_LEAD,
     CONF_LIGHT_OFF_AT_END,
     CONF_LIGHT_START,
     CONF_MAX_SNOOZES,
+    CONF_NAME,
     CONF_PLAYER,
+    CONF_PRESENCE,
+    CONF_SHOW_ALL,
     CONF_SKIP_HOLIDAYS,
     CONF_SLEEP_DURATION,
     CONF_SLEEP_SOUND,
@@ -77,17 +79,17 @@ from .const import (
     WEEKDAYS,
 )
 from .form import flatten, order_errors
-from .targets import Candidate, suggest
+from .targets import PRESENCE_DOMAINS, Candidate, suggest
 
 # --- target suggestions ----------------------------------------------------------
 
 
 def _candidates(hass: HomeAssistant) -> list[Candidate]:
-    """Media players and lights from the registry, with the area their device gives them."""
+    """Media players, lights and presence sensors from the registry, with the area their device gives them."""
     ent_reg, dev_reg = er.async_get(hass), dr.async_get(hass)
     out = []
     for ent in ent_reg.entities.values():
-        if ent.domain not in ("media_player", "light") or ent.disabled:
+        if ent.domain not in ("media_player", "light", "binary_sensor") or ent.disabled:
             continue
         area = ent.area_id
         if area is None and ent.device_id and (dev := dev_reg.async_get(ent.device_id)):
@@ -101,15 +103,20 @@ def _candidates(hass: HomeAssistant) -> list[Candidate]:
                 area,
                 attrs.get("supported_features", ent.supported_features) or 0,
                 frozenset(attrs.get("supported_color_modes") or caps.get("supported_color_modes") or ()),
+                attrs.get("device_class") or ent.device_class or ent.original_device_class,
             )
         )
     return out
 
 
-def _entity_selector(domain: str, suggested: list[str]) -> EntitySelector:
-    """Only the area's fitting entities; any entity of the domain if the area has none."""
-    if suggested:
-        return EntitySelector(EntitySelectorConfig(include_entities=suggested))
+def _entity_selector(domain: str | list[str], suggested: list[str], current: str | None, show_all: bool) -> EntitySelector:
+    """The area's fitting entities (plus the current choice), or every entity of the domain.
+
+    Every entity when asked to, or when the area has none that fit.
+    """
+    if suggested and not show_all:
+        include = suggested + ([current] if current and current not in suggested else [])
+        return EntitySelector(EntitySelectorConfig(include_entities=include))
     return EntitySelector(EntitySelectorConfig(domain=domain))
 
 
@@ -221,32 +228,43 @@ def _name_area_schema(name: str, area: str | None) -> probatio.Schema:
     )
 
 
-def _targets_form(hass: HomeAssistant, area_id: str, current: Mapping[str, Any]) -> tuple[probatio.Schema, dict[str, str]]:
-    """Player and light, both optional, suggested from the area; `current` pre-fills them."""
-    players, lights = suggest(_candidates(hass), area_id)
+def _targets_form(
+    hass: HomeAssistant, area_id: str, current: Mapping[str, Any], show_all: bool
+) -> tuple[probatio.Schema, dict[str, str]]:
+    """Player, light and presence gate, all optional, suggested from the area; `current` pre-fills them.
 
-    def suggested(key: str, found: list[str]) -> str | None:
-        return current.get(key) or (found[0] if len(found) == 1 else None)
-
-    schema = probatio.Schema(
-        {
-            probatio.Optional(CONF_PLAYER, description={"suggested_value": suggested(CONF_PLAYER, players)}): (
-                _entity_selector("media_player", players)
-            ),
-            probatio.Optional(CONF_LIGHT, description={"suggested_value": suggested(CONF_LIGHT, lights)}): (
-                _entity_selector("light", lights)
-            ),
-        }
-    )
+    The area only suggests: with `show_all` (or nothing fitting in the area) every entity is offered.
+    """
+    found = suggest(_candidates(hass), area_id)
+    fields: dict[Any, Any] = {}
+    for key, domain, options in (
+        (CONF_PLAYER, "media_player", found.players),
+        (CONF_LIGHT, "light", found.lights),
+        (CONF_PRESENCE, list(PRESENCE_DOMAINS), found.presence),
+    ):
+        # Pre-fill a single fitting entity for the targets, never for the gate: it changes what rings.
+        guess = options[0] if len(options) == 1 and key != CONF_PRESENCE else None
+        value = current.get(key) or guess
+        fields[probatio.Optional(key, description={"suggested_value": value})] = _entity_selector(
+            domain, options, current.get(key), show_all
+        )
+    if not show_all:
+        fields[probatio.Optional(CONF_SHOW_ALL, default=False)] = BooleanSelector()
     area = ar.async_get(hass).async_get_area(area_id)
-    placeholders = {"area": area.name if area else area_id, "players": str(len(players)), "lights": str(len(lights))}
-    return schema, placeholders
+    placeholders = {
+        "area": area.name if area else area_id,
+        "players": str(len(found.players)),
+        "lights": str(len(found.lights)),
+        "presence": str(len(found.presence)),
+    }
+    return probatio.Schema(fields), placeholders
 
 
 def _targets(user_input: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
-    """The chosen targets and the form errors: at least one of player and light."""
-    chosen = {k: v for k in (CONF_PLAYER, CONF_LIGHT) if (v := user_input.get(k))}
-    return chosen, ({} if chosen else {"base": "no_target"})
+    """The chosen entities and the form errors: at least one of player and light; the gate is extra."""
+    chosen = {k: v for k in (CONF_PLAYER, CONF_LIGHT, CONF_PRESENCE) if (v := user_input.get(k))}
+    has_target = CONF_PLAYER in chosen or CONF_LIGHT in chosen
+    return chosen, ({} if has_target else {"base": "no_target"})
 
 
 class GentleWakeConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -255,6 +273,7 @@ class GentleWakeConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         self._data: dict[str, Any] = {}
         self._title = ""
+        self._show_all = False
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
@@ -268,11 +287,14 @@ class GentleWakeConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_targets(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            chosen, errors = _targets(user_input)
-            if not errors:
-                self._data |= chosen
-                return await self.async_step_holidays()
-        schema, placeholders = _targets_form(self.hass, self._data[CONF_AREA], user_input or {})
+            if user_input.get(CONF_SHOW_ALL) and not self._show_all:
+                self._show_all = True  # the same step again, with every area's entities
+            else:
+                chosen, errors = _targets(user_input)
+                if not errors:
+                    self._data |= chosen
+                    return await self.async_step_holidays()
+        schema, placeholders = _targets_form(self.hass, self._data[CONF_AREA], user_input or {}, self._show_all)
         return self.async_show_form(
             step_id="targets", data_schema=schema, errors=errors, description_placeholders=placeholders
         )
@@ -292,14 +314,19 @@ class GentleWakeConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            chosen, errors = _targets(user_input)
-            if not errors:
-                data = {k: v for k, v in self._data.items() if k not in (CONF_PLAYER, CONF_LIGHT)} | chosen
-                dev_reg = dr.async_get(self.hass)
-                if device := dev_reg.async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id):
-                    dev_reg.async_update_device(device.id, area_id=data[CONF_AREA], name=self._title)
-                return self.async_update_reload_and_abort(entry, title=self._title, data=data)
-        schema, placeholders = _targets_form(self.hass, self._data[CONF_AREA], user_input or self._data)
+            if user_input.get(CONF_SHOW_ALL) and not self._show_all:
+                self._show_all = True
+            else:
+                chosen, errors = _targets(user_input)
+                if not errors:
+                    data = {k: v for k, v in self._data.items() if k not in (CONF_PLAYER, CONF_LIGHT, CONF_PRESENCE)}
+                    data |= chosen
+                    dev_reg = dr.async_get(self.hass)
+                    if device := dev_reg.async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id):
+                        dev_reg.async_update_device(device.id, area_id=data[CONF_AREA], name=self._title)
+                    return self.async_update_reload_and_abort(entry, title=self._title, data=data)
+        current = user_input or self._data
+        schema, placeholders = _targets_form(self.hass, self._data[CONF_AREA], current, self._show_all)
         return self.async_show_form(
             step_id="reconfigure_targets", data_schema=schema, errors=errors, description_placeholders=placeholders
         )

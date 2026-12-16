@@ -65,8 +65,10 @@ def _alarm(title="Work", **data) -> ConfigSubentryData:
     )
 
 
-async def _setup(hass, *alarms, light=LIGHT, player=PLAYER, options=None):
+async def _setup(hass, *alarms, light=LIGHT, player=PLAYER, presence=None, options=None):
     data = {"area": "bedroom"}
+    if presence:
+        data["presence"] = presence
     if player:
         data["player"] = player
     if light:
@@ -345,4 +347,24 @@ async def test_services_for_the_card(hass: HomeAssistant, calls, freezer):
     await settle(hass)
     listed = await hass.services.async_call(DOMAIN, "list", {"clock": "Bedroom"}, blocking=True, return_response=True)
     assert listed["alarms"][0]["next_ring"] == at(16, 6, 40).isoformat()
+    await _teardown(hass, entry)
+
+
+BED = "binary_sensor.bed_occupancy"
+
+
+@pytest.mark.parametrize(
+    ("state", "rings"),
+    [("off", False), ("on", True), ("unavailable", True), (None, True)],  # None: the sensor is gone
+)
+async def test_presence_gate(hass: HomeAssistant, calls, freezer, state, rings):
+    if state is not None:
+        hass.states.async_set(BED, state)
+    freezer.move_to(at(14, 21))
+    entry = await _setup(hass, _alarm(weekdays=[]), presence=BED)  # a one-off, Tuesday 07:00
+    await tick(hass, freezer, at(15, 6, 30))
+    assert (ringing(hass).state == "on") is rings
+    assert bool(calls["light"]) is rings
+    # Rung or not, the one-off occurrence is used up.
+    assert hass.states.get("switch.work_enabled").state == "off"
     await _teardown(hass, entry)

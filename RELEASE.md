@@ -6,8 +6,9 @@ through HACS (the Marketplace).
 
 ## Current status
 
-- **Version:** 0.1.0 (in `custom_components/gentle_wake/manifest.json` and `pyproject.toml`;
-  `tests/test_version.py` fails if they differ). Not released yet: the first release is v0.1.0.
+- **Version:** `develop` carries 0.1.1 (in `custom_components/gentle_wake/manifest.json` and
+  `pyproject.toml`; `tests/test_version.py` fails if they differ). Released: **v0.1.0** (2026-12-16).
+- **HACS default list:** not submitted yet. Until it is, users add the repo as a custom repository.
 - **Branches:** `main` is what users get, `develop` carries the next version. The default branch on
   GitHub must stay `main`: HACS installs the default branch while a repo has no release, and the README
   and HACS link to it.
@@ -36,9 +37,11 @@ local part can be undone.
 4. Tag the merge commit: `git tag vX` (lightweight, like the maintainer's other projects).
 5. Back on `develop`, bump the patch in both version files and commit `version bump (vX+1)`.
 6. Push: `git push origin main develop --tags`.
-7. Create the GitHub release from the tag, with that version's changelog section as notes:
+7. **Wait until both workflows (`tests`, `validate`) are green on the tagged commit**
+   (`gh run list --commit $(git rev-parse vX)`). The HACS default list requires a release created after
+   the validation passed (its PR template), and a red run means the release is not ready.
+8. Create the GitHub release from the tag, with that version's changelog section as notes:
    `gh release create vX --title vX --notes-file <(sed -n '/^## X$/,/^## /{/^## /!p}' CHANGELOG.md)`.
-   CI (`validate`) runs on the push; check it is green before announcing anything.
 
 Below 1.0, a build handed over for testing may bump the patch too.
 

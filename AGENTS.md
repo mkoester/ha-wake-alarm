@@ -54,10 +54,14 @@ node --test 'tests/js/*.test.mjs'   # the card's helpers; a bare directory argum
 
 ## Releases
 
+**Read [RELEASE.md](RELEASE.md) before any release:** branches (`main` for users, `develop` for the next
+version), the release steps, and how HACS turns GitHub releases into versions.
+
 - **Sounds** are assets of their own release, `sounds-v1`, never in git (`sounds/*.mp3` is ignored).
+  **Open decision first** (RELEASE.md § Sounds): HACS would offer a `sounds-v1` release as a version.
   Put the rendered files in `sounds/`, run `scripts/sounds_catalogue.py --files sounds` (writes
   `sounds.json` with hashes and `SOUNDS.md`), commit both, then
   `gh release create sounds-v1 sounds/*.mp3 --notes-file SOUNDS.md`. Changed files need a new tag
   (`sounds-v2`) and `base_url` in `sounds/metadata.json`, because installed versions pin the old hashes.
-- **Code**: bump `manifest.json` and `pyproject.toml` in a `chore:` commit, then `gh release create vX.Y.Z`.
-  HACS offers releases as versions.
+- **Code**: the steps in RELEASE.md. The version is in `manifest.json` and `pyproject.toml`;
+  `tests/test_version.py` keeps them equal. Each release needs a `## X` section in `CHANGELOG.md`.

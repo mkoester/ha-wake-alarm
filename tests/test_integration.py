@@ -271,3 +271,42 @@ async def test_skip_used_up_on_time_through_midnight(hass: HomeAssistant, berlin
             assert hass.states.get("number.work_skip_next").state == "1"
     assert hass.states.get("number.work_skip_next").state == "0"
     assert hass.states.get("sensor.work_next_ring").state == utc(2026, 12, 16, 7)
+
+
+async def test_options_with_a_sound_folder(hass: HomeAssistant, berlin, monkeypatch):
+    files = [("media-source://media_source/local/natur/bach.mp3", "bach")]
+
+    async def listing(hass, key, path):
+        if path != "natur":
+            raise ValueError("Unknown source directory")
+        return files
+
+    monkeypatch.setattr("custom_components.gentle_wake.config_flow.async_folder_sounds", listing)
+    monkeypatch.setattr("custom_components.gentle_wake.coordinator.async_folder_sounds", listing)
+    hass.config.media_dirs = {"local": "/media"}
+    entry = await _setup(hass)
+
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"sound_folder": "nope"})
+    assert flow["errors"] == {"base": "folder_unreadable"}
+    flow = await hass.config_entries.options.async_configure(flow["flow_id"], {"sound_folder": "/natur/"})
+    assert flow["step_id"] == "defaults"
+    sounds = flow["data_schema"].schema["sounds"].schema.schema
+    choices = next(sel for marker, sel in sounds.items() if marker == "sound").config["options"]
+    assert [c["value"] for c in choices] == ["random", files[0][0]]
+
+    flow = await hass.config_entries.options.async_configure(
+        flow["flow_id"],
+        {
+            "weekdays": ["mon"], "skip_holidays": True, "sounds": {"sound": "random"},
+            "timing": {"light_lead_min": 30, "sound_lead_min": 10, "escalation_min": 10, "snooze_min": 9,
+                       "max_snoozes": 3, "auto_off_min": 30},
+            "volume": {"volume_start": 0.05, "volume_end": 0.5, "volume_alarm": 0.7},
+            "light": {"light_start_pct": 0.4, "light_end_pct": 100, "light_off_at_end": False, "blink_s": 0},
+            "sleep": {"sleep_duration_min": 30, "sleep_volume_start": 0.35, "sleep_volume_end": 0.05},
+        },
+    )
+    assert flow["type"] is FlowResultType.CREATE_ENTRY
+    assert (entry.options["sound_folder"], entry.options["sound"]) == ("natur", "random")
+    await hass.async_block_till_done()
+    assert entry.runtime_data.folder_sounds == files  # the folder change reloaded the clock

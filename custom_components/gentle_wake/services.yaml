@@ -40,6 +40,24 @@ update:
     enabled:
       selector:
         boolean:
+    sound:
+      example: random
+      selector:
+        text:
+    light_lead_min:
+      selector:
+        number:
+          min: 0
+          max: 90
+          unit_of_measurement: min
+          mode: box
+    sound_lead_min:
+      selector:
+        number:
+          min: 0
+          max: 60
+          unit_of_measurement: min
+          mode: box
 skip:
   fields:
     alarm_id:

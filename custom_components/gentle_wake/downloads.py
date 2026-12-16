@@ -13,6 +13,7 @@ import aiohttp
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .folder import media_key
 from .sounds import FOLDER, Catalogue, Sound, missing, parse_catalogue, pick
 from .sounds import media_item as _media_item
 
@@ -41,7 +42,7 @@ class BundledSounds:
     async def create(cls, hass: HomeAssistant) -> BundledSounds:
         catalogue = parse_catalogue(await hass.async_add_executor_job(CATALOGUE.read_text))
         dirs = hass.config.media_dirs
-        key = "local" if "local" in dirs else next(iter(dirs), None)
+        key = media_key(dirs)
         return cls(hass, catalogue, key, Path(dirs[key]) / FOLDER if key else None)
 
     async def async_ensure(self) -> None:

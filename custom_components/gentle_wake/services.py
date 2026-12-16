@@ -17,9 +17,15 @@ from .const import (
     CONF_AREA,
     CONF_ENABLED,
     CONF_LABEL,
+    CONF_LIGHT_LEAD,
+    CONF_MODE,
+    CONF_SOUND,
+    CONF_SOUND_FOLDER,
+    CONF_SOUND_LEAD,
     CONF_TIME,
     CONF_WEEKDAYS,
     DOMAIN,
+    MODE_WAKE,
     SUBENTRY_ALARM,
     WEEKDAYS,
 )
@@ -48,6 +54,10 @@ SCHEMAS = {
             probatio.Optional(CONF_WEEKDAYS): [probatio.In(WEEKDAYS)],
             probatio.Optional(CONF_LABEL): cv.string,
             probatio.Optional(CONF_ENABLED): cv.boolean,
+            # Quick settings of the card: a media-source id or "random", and the leads in minutes.
+            probatio.Optional(CONF_SOUND): cv.string,
+            probatio.Optional(CONF_LIGHT_LEAD): probatio.All(probatio.Coerce(int), probatio.Range(0, 90)),
+            probatio.Optional(CONF_SOUND_LEAD): probatio.All(probatio.Coerce(int), probatio.Range(0, 60)),
         }
     ),
     "skip": probatio.Schema(
@@ -96,6 +106,11 @@ def describe(c: ClockCoordinator, alarm_id: str) -> dict[str, Any]:
         "time": a[CONF_TIME],
         "weekdays": a[CONF_WEEKDAYS],
         "enabled": a.get(CONF_ENABLED, True),
+        "mode": a.get(CONF_MODE, MODE_WAKE),
+        # A str (folder file or "random") the card can show; a media selector dict it cannot.
+        "sound": a.get(CONF_SOUND) if isinstance(a.get(CONF_SOUND), str) else None,
+        "light_lead_min": a.get(CONF_LIGHT_LEAD),
+        "sound_lead_min": a.get(CONF_SOUND_LEAD),
         "skip_count": c.skip_count(alarm_id),
         "next_ring": ring.isoformat() if ring else None,
     }
@@ -117,6 +132,10 @@ def describe_clock(c: ClockCoordinator) -> dict[str, Any]:
         "clock_id": c.entry.entry_id,
         "name": c.entry.title,
         "area": _area_name(c),
+        # The sound folder's files for the card's sound list; None without a folder.
+        "sounds": (
+            [{"id": i, "title": t} for i, t in c.folder_sounds] if c.entry.options.get(CONF_SOUND_FOLDER) else None
+        ),
         "has_player": c.has_player,
         "has_light": c.has_light,
         "next_ring": nxt.isoformat() if nxt else None,
@@ -162,8 +181,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
             changes[CONF_WEEKDAYS] = [d for d in WEEKDAYS if d in call.data[CONF_WEEKDAYS]]
         if label := (call.data.get(CONF_LABEL) or "").strip():
             changes[CONF_LABEL] = label
-        if CONF_ENABLED in call.data:
-            changes[CONF_ENABLED] = call.data[CONF_ENABLED]
+        for key in (CONF_ENABLED, CONF_SOUND, CONF_LIGHT_LEAD, CONF_SOUND_LEAD):
+            if key in call.data:
+                changes[key] = call.data[key]
         if changes:
             c.update_alarm(alarm_id, **changes)
 

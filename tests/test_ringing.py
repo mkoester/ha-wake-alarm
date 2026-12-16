@@ -338,6 +338,15 @@ async def test_services_for_the_card(hass: HomeAssistant, calls, freezer):
     sub = entry.subentries[aid]
     assert (sub.title, sub.data["label"], sub.data["time"], sub.data["weekdays"]) == ("Gym", "Gym", "06:40:00", ["wed", "sun"])
 
+    # The card's quick settings.
+    await hass.services.async_call(
+        DOMAIN, "update", {"alarm_id": aid, "sound": "random", "light_lead_min": 20, "sound_lead_min": 5}, blocking=True
+    )
+    await settle(hass)
+    assert {k: entry.subentries[aid].data[k] for k in ("sound", "light_lead_min", "sound_lead_min")} == {
+        "sound": "random", "light_lead_min": 20, "sound_lead_min": 5
+    }
+
     await hass.services.async_call(DOMAIN, "skip", {"alarm_id": aid, "count": 1}, blocking=True)
     await settle(hass)
     listed = await hass.services.async_call(
@@ -345,9 +354,11 @@ async def test_services_for_the_card(hass: HomeAssistant, calls, freezer):
     )
     (alarm,) = listed["alarms"]
     assert alarm["skip_count"] == 1
+    assert (alarm["mode"], alarm["sound"], alarm["light_lead_min"], alarm["sound_lead_min"]) == ("wake", "random", 20, 5)
     assert alarm["next_ring"] == at(20, 6, 40).isoformat()  # Wednesday skipped: Sunday
     assert listed["clock"] == {
-        "clock_id": entry.entry_id, "name": "Bedroom", "area": "Bedroom", "has_player": True, "has_light": True,
+        "clock_id": entry.entry_id, "name": "Bedroom", "area": "Bedroom", "sounds": None,
+        "has_player": True, "has_light": True,
         "next_ring": at(20, 6, 40).isoformat(), "ringing": False, "phase": None, "ringing_alarm_id": None,
     }
 
@@ -375,4 +386,58 @@ async def test_presence_gate(hass: HomeAssistant, calls, freezer, state, rings):
     assert bool(calls["light"]) is rings
     # Rung or not, the one-off occurrence is used up.
     assert hass.states.get("switch.work_enabled").state == "off"
+    await _teardown(hass, entry)
+
+
+NATUR = [
+    ("media-source://media_source/local/wecker/natur/bach.mp3", "bach"),
+    ("media-source://media_source/local/wecker/natur/meer.mp3", "meer"),
+]
+
+
+async def test_random_from_the_sound_folder_never_repeats(hass: HomeAssistant, calls, freezer, monkeypatch):
+    async def listing(hass, key, path):
+        assert path == "wecker/natur"
+        return NATUR
+
+    monkeypatch.setattr("custom_components.gentle_wake.coordinator.async_folder_sounds", listing)
+    freezer.move_to(at(14, 21))
+    options = {**ALARM_DEFAULTS, **SLEEP_DEFAULTS, "sound_folder": "wecker/natur"}
+    entry = await _setup(hass, _alarm(sound="random", weekdays=["tue", "wed"]), options=options)
+    played = []
+    for day in (15, 16):  # two mornings: the second must not repeat the first
+        await tick(hass, freezer, at(day, 6, 50))  # the sound lead starts
+        played.append(calls["play"][-1].data["media_content_id"])
+        await hass.services.async_call("button", "press", {"entity_id": "button.bedroom_stop_alarm"}, blocking=True)
+        await settle(hass)
+    assert set(played) == {NATUR[0][0], NATUR[1][0]}
+    await _teardown(hass, entry)
+
+
+async def test_reminder_restores_its_light(hass: HomeAssistant, calls, freezer):
+    scene = {s: async_mock_service(hass, "scene", s) for s in ("create", "turn_on", "delete")}
+    freezer.move_to(at(14, 21))
+    entry = await _setup(hass, _alarm(mode="reminder", blink_s=10))
+    await tick(hass, freezer, at(15, 6, 59))
+    assert ringing(hass).state == "off"  # no lead: nothing before its time
+    await tick(hass, freezer, at(15, 7, 0))
+    assert ringing(hass).attributes["phase"] == "alarm"
+    assert scene["create"][0].data["snapshot_entities"] == [LIGHT]
+    await tick(hass, freezer, at(15, 7, 0, 10))
+    assert calls["light_off"], "the light did not blink"
+    await hass.services.async_call("button", "press", {"entity_id": "button.bedroom_stop_alarm"}, blocking=True)
+    await settle(hass)
+    snapshot = f"scene.{scene['create'][0].data['scene_id']}"
+    assert [c.data["entity_id"] for c in scene["turn_on"]] == [snapshot]
+    await _teardown(hass, entry)
+
+
+async def test_light_that_cannot_dim_is_switched_not_faded(hass: HomeAssistant, calls, freezer):
+    hass.states.async_set(LIGHT, "off", {"supported_color_modes": ["onoff"]})
+    freezer.move_to(at(14, 21))
+    entry = await _setup(hass, _alarm())
+    await tick(hass, freezer, at(15, 6, 30))
+    assert ringing(hass).state == "on" and calls["light"] == []  # no fade
+    await tick(hass, freezer, at(15, 7, 0))
+    assert calls["light"][-1].data == {"entity_id": LIGHT}  # on, without brightness
     await _teardown(hass, entry)

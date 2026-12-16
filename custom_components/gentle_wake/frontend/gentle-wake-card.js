@@ -54,6 +54,12 @@ const STYLE = `
   .add { width: 100%; margin-top: 8px; padding: 10px; border: 1px dashed var(--divider-color); border-radius: 12px;
     background: none; color: var(--primary-color); font: inherit; cursor: pointer; }
   .error { color: var(--error-color, #db4437); }
+  details.quick { grid-column: 1 / 4; font-size: 0.9em; }
+  details.quick summary { cursor: pointer; color: var(--secondary-text-color); }
+  .quick-grid { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; align-items: center; padding: 8px 0 0; }
+  .quick-grid select, .quick-grid input { font: inherit; color: var(--primary-text-color);
+    background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 6px; padding: 4px 6px; }
+  .quick-grid input { width: 4em; }
 `;
 
 class GentleWakeCard extends HTMLElement {
@@ -63,6 +69,7 @@ class GentleWakeCard extends HTMLElement {
     this._data = null;
     this._error = null;
     this._signature = null;
+    this._open = new Set(); // alarms whose quick settings are open, kept across re-renders
   }
 
   static getConfigForm() {
@@ -149,7 +156,7 @@ class GentleWakeCard extends HTMLElement {
   _render() {
     // Re-rendering replaces the inputs: wait while one of them is being edited.
     const active = this.shadowRoot.activeElement;
-    if (active && active.tagName === "INPUT") {
+    if (active && (active.tagName === "INPUT" || active.tagName === "SELECT")) {
       this._renderPending = true;
       return;
     }
@@ -203,6 +210,7 @@ class GentleWakeCard extends HTMLElement {
     let status = a.enabled && a.next_ring ? describeRing(a.next_ring, now, tz, t, amPm) : t.off;
     status = `${describeDays(a.weekdays, t)} · ${status}`;
     if (a.skip_count) status += ` · ${t.skipped(a.skip_count)}`;
+    if (a.mode === "reminder") status = `${t.reminder} · ${status}`;
     const skip = a.skip_count
       ? `<button class="text" data-act="unskip" data-id="${id}">${esc(t.unskip)}</button>`
       : a.enabled
@@ -221,7 +229,36 @@ class GentleWakeCard extends HTMLElement {
           ${skip}
           <button class="text danger" data-act="delete" data-id="${id}">${esc(t.remove)}</button>
         </div>
+        ${this._renderQuick(a, t)}
       </div>`;
+  }
+
+  _renderQuick(a, t) {
+    const { clock } = this._data;
+    const id = esc(a.alarm_id);
+    const rows = [];
+    if (clock.has_player) {
+      if (clock.sounds) {
+        const options = [{ id: "random", title: t.random }, ...clock.sounds]
+          .map((s) => `<option value="${esc(s.id)}" ${s.id === a.sound ? "selected" : ""}>${esc(s.title)}</option>`)
+          .join("");
+        // A sound chosen in the media browser is not in the list: show it as unset rather than as another.
+        const unset = clock.sounds.some((s) => s.id === a.sound) || a.sound === "random" ? "" : "<option selected></option>";
+        rows.push(`<label>${esc(t.sound)}</label><select data-act="sound" data-id="${id}">${unset}${options}</select>`);
+      } else {
+        rows.push(`<label>${esc(t.sound)}</label><span class="sub">${esc(t.noFolder)}</span>`);
+      }
+    }
+    if (a.mode !== "reminder") {
+      // The same limits as the update action.
+      const lead = (key, label, max) =>
+        `<label>${esc(label)}</label><input type="number" min="0" max="${max}" step="1" value="${esc(a[key] ?? "")}" data-act="lead" data-key="${key}" data-max="${max}" data-id="${id}">`;
+      if (clock.has_light) rows.push(lead("light_lead_min", t.lightLead, 90));
+      if (clock.has_player) rows.push(lead("sound_lead_min", t.soundLead, 60));
+    }
+    if (!rows.length) return "";
+    return `<details class="quick" data-id="${id}" ${this._open.has(a.alarm_id) ? "open" : ""}>
+        <summary>${esc(t.quick)}</summary><div class="quick-grid">${rows.join("")}</div></details>`;
   }
 
   _alarm(id) {
@@ -235,10 +272,22 @@ class GentleWakeCard extends HTMLElement {
       el.checked = el.hasAttribute("checked");
       el.addEventListener("change", () => this._act("update", { alarm_id: el.dataset.id, enabled: el.checked }));
     });
+    root.querySelectorAll("details.quick").forEach((el) => {
+      el.addEventListener("toggle", () => (el.open ? this._open.add(el.dataset.id) : this._open.delete(el.dataset.id)));
+    });
+    root.querySelectorAll("select").forEach((el) => {
+      el.addEventListener("change", () => el.value && this._act("update", { alarm_id: el.dataset.id, sound: el.value }));
+    });
     root.querySelectorAll("input").forEach((el) => {
       el.addEventListener("change", () => {
         const id = el.dataset.id;
         const a = this._alarm(id);
+        if (el.dataset.act === "lead") {
+          const minutes = Math.round(Number(el.value));
+          if (el.value !== "" && minutes >= 0 && minutes <= Number(el.dataset.max)) this._act("update", { alarm_id: id, [el.dataset.key]: minutes });
+          else el.value = a[el.dataset.key] ?? "";
+          return;
+        }
         if (el.dataset.act === "time") {
           const time = parseTime(el.value);
           if (time === null) {

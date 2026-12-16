@@ -64,6 +64,7 @@ async def _async_register_card(hass: HomeAssistant) -> None:
 
 async def async_setup_entry(hass: HomeAssistant, entry: GentleWakeConfigEntry) -> bool:
     coordinator = await ClockCoordinator.create(hass, entry)
+    await coordinator.async_load_folder()
     # Registered here, before the alarms' devices that point at it with via_device_id.
     dev_reg = dr.async_get(hass)
     clock = dev_reg.async_get_or_create(

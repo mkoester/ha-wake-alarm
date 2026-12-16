@@ -73,6 +73,13 @@
   "options": {
     "step": {
       "init": {
+        "title": "Klangordner",
+        "description": "Optional: ein Ordner im Medienverzeichnis, etwa `wecker/natur`. Seine Dateien stehen dann für Weck- und Schlafklang zur Wahl, dazu Zufällig (nie zweimal dieselbe Datei hintereinander). Leer lassen, um jeden Klang im Medienbrowser zu wählen.",
+        "data": {
+          "sound_folder": "Klangordner"
+        }
+      },
+      "defaults": {
         "title": "Vorgaben für neue Wecker",
         "data": {
           "weekdays": "Tage",
@@ -116,12 +123,14 @@
             "data": {
               "light_start_pct": "Licht startet mit",
               "light_end_pct": "Licht zur Weckzeit",
-              "light_off_at_end": "Licht am Ende ausschalten"
+              "light_off_at_end": "Licht am Ende ausschalten",
+              "blink_s": "Blinken alle"
             },
             "data_description": {
-              "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat.",
+              "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat. Manche Lampen bleiben unter wenigen Prozent aus oder flackern: Geht deine am Anfang nicht an, erhöhe den Wert.",
               "light_end_pct": "Der echte Alarm nach der Eskalation geht trotzdem auf volle Helligkeit.",
-              "light_off_at_end": "Nach „Wecker aus“ oder Auto-aus. Aus: das Licht bleibt an."
+              "light_off_at_end": "Nach „Wecker aus“ oder Auto-aus. Aus: das Licht bleibt an.",
+              "blink_s": "Solange er klingelt, schaltet das Licht so oft um (Sekunden). 0: dauerhaft an. Gedacht für Erinnerungen."
             }
           },
           "sleep": {
@@ -142,7 +151,8 @@
     },
     "error": {
       "light_order": "Das Licht startet heller, als es zur Weckzeit sein soll.",
-      "volume_order": "Der Weckklang startet lauter, als er am Ende sein soll."
+      "volume_order": "Der Weckklang startet lauter, als er am Ende sein soll.",
+      "folder_unreadable": "Dieser Ordner lässt sich nicht lesen. Gib den Pfad im Medienverzeichnis an, etwa wecker/natur."
     }
   },
   "config_subentries": {
@@ -159,10 +169,12 @@
             "time": "Uhrzeit",
             "weekdays": "Tage",
             "skip_holidays": "An Feiertagen nicht klingeln",
-            "enabled": "Aktiv"
+            "enabled": "Aktiv",
+            "mode": "Art"
           },
           "data_description": {
-            "weekdays": "Keiner gewählt: klingelt einmal."
+            "weekdays": "Keiner gewählt: klingelt einmal.",
+            "mode": "Wecken: Licht und Klang blenden vor der Uhrzeit ein. Erinnern: klingelt zur Uhrzeit, ohne Einblenden; das Licht kann blinken und wird danach wiederhergestellt."
           },
           "sections": {
             "sounds": {
@@ -199,12 +211,14 @@
               "data": {
                 "light_start_pct": "Licht startet mit",
                 "light_end_pct": "Licht zur Weckzeit",
-                "light_off_at_end": "Licht am Ende ausschalten"
+                "light_off_at_end": "Licht am Ende ausschalten",
+                "blink_s": "Blinken alle"
               },
               "data_description": {
-                "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat.",
+                "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat. Manche Lampen bleiben unter wenigen Prozent aus oder flackern: Geht deine am Anfang nicht an, erhöhe den Wert.",
                 "light_end_pct": "Der echte Alarm nach der Eskalation geht trotzdem auf volle Helligkeit.",
-                "light_off_at_end": "Nach „Wecker aus“ oder Auto-aus. Aus: das Licht bleibt an."
+                "light_off_at_end": "Nach „Wecker aus“ oder Auto-aus. Aus: das Licht bleibt an.",
+                "blink_s": "Solange er klingelt, schaltet das Licht so oft um (Sekunden). 0: dauerhaft an. Gedacht für Erinnerungen."
               }
             }
           }
@@ -216,10 +230,12 @@
             "time": "Uhrzeit",
             "weekdays": "Tage",
             "skip_holidays": "An Feiertagen nicht klingeln",
-            "enabled": "Aktiv"
+            "enabled": "Aktiv",
+            "mode": "Art"
           },
           "data_description": {
-            "weekdays": "Keiner gewählt: klingelt einmal."
+            "weekdays": "Keiner gewählt: klingelt einmal.",
+            "mode": "Wecken: Licht und Klang blenden vor der Uhrzeit ein. Erinnern: klingelt zur Uhrzeit, ohne Einblenden; das Licht kann blinken und wird danach wiederhergestellt."
           },
           "sections": {
             "sounds": {
@@ -256,12 +272,14 @@
               "data": {
                 "light_start_pct": "Licht startet mit",
                 "light_end_pct": "Licht zur Weckzeit",
-                "light_off_at_end": "Licht am Ende ausschalten"
+                "light_off_at_end": "Licht am Ende ausschalten",
+                "blink_s": "Blinken alle"
               },
               "data_description": {
-                "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat.",
+                "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat. Manche Lampen bleiben unter wenigen Prozent aus oder flackern: Geht deine am Anfang nicht an, erhöhe den Wert.",
                 "light_end_pct": "Der echte Alarm nach der Eskalation geht trotzdem auf volle Helligkeit.",
-                "light_off_at_end": "Nach „Wecker aus“ oder Auto-aus. Aus: das Licht bleibt an."
+                "light_off_at_end": "Nach „Wecker aus“ oder Auto-aus. Aus: das Licht bleibt an.",
+                "blink_s": "Solange er klingelt, schaltet das Licht so oft um (Sekunden). 0: dauerhaft an. Gedacht für Erinnerungen."
               }
             }
           }
@@ -283,6 +301,12 @@
         "fri": "Freitag",
         "sat": "Samstag",
         "sun": "Sonntag"
+      }
+    },
+    "mode": {
+      "options": {
+        "wake": "Wecken",
+        "reminder": "Erinnern"
       }
     }
   },

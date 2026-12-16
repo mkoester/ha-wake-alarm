@@ -42,6 +42,7 @@ from .const import (
     CONF_ALARM_SOUND,
     CONF_AREA,
     CONF_AUTO_OFF,
+    CONF_BLINK,
     CONF_COUNTRY,
     CONF_ENABLED,
     CONF_ESCALATION,
@@ -52,6 +53,7 @@ from .const import (
     CONF_LIGHT_OFF_AT_END,
     CONF_LIGHT_START,
     CONF_MAX_SNOOZES,
+    CONF_MODE,
     CONF_NAME,
     CONF_PLAYER,
     CONF_PRESENCE,
@@ -63,6 +65,7 @@ from .const import (
     CONF_SLEEP_VOLUME_START,
     CONF_SNOOZE,
     CONF_SOUND,
+    CONF_SOUND_FOLDER,
     CONF_SOUND_LEAD,
     CONF_SUBDIVISION,
     CONF_TIME,
@@ -72,12 +75,15 @@ from .const import (
     CONF_WEEKDAYS,
     DEFAULT_TIME,
     DOMAIN,
+    MODE_REMINDER,
+    MODE_WAKE,
     SECTIONS,
     SLEEP_DEFAULTS,
     SLEEP_SECTION,
     SUBENTRY_ALARM,
     WEEKDAYS,
 )
+from .folder import RANDOM, async_folder_sounds, media_key
 from .form import flatten, order_errors
 from .targets import PRESENCE_DOMAINS, Candidate, suggest
 
@@ -154,6 +160,9 @@ _FIELDS: dict[str, Any] = {
         NumberSelectorConfig(min=0.4, max=100, step=0.1, unit_of_measurement="%", mode=NumberSelectorMode.BOX)
     ),
     CONF_LIGHT_OFF_AT_END: BooleanSelector(),
+    CONF_BLINK: NumberSelector(
+        NumberSelectorConfig(min=0, max=60, step=1, unit_of_measurement="s", mode=NumberSelectorMode.BOX)
+    ),
 }
 _FIELDS |= {
     CONF_SLEEP_SOUND: _SOUND,
@@ -163,21 +172,42 @@ _FIELDS |= {
 }
 _OPTIONAL = frozenset({CONF_SOUND, CONF_ALARM_SOUND, CONF_SLEEP_SOUND})  # empty: the bundled sounds (phase 5)
 _INT_FIELDS = frozenset(
-    {CONF_LIGHT_LEAD, CONF_SOUND_LEAD, CONF_ESCALATION, CONF_SNOOZE, CONF_MAX_SNOOZES, CONF_AUTO_OFF, CONF_SLEEP_DURATION}
+    {CONF_LIGHT_LEAD, CONF_SOUND_LEAD, CONF_ESCALATION, CONF_SNOOZE, CONF_MAX_SNOOZES, CONF_AUTO_OFF, CONF_SLEEP_DURATION,
+     CONF_BLINK}
 )
+_FOLDER_SOUNDS = frozenset({CONF_SOUND, CONF_SLEEP_SOUND})  # listed from the clock's sound folder, if it has one
 
 
-def _key(name: str, values: Mapping[str, Any]) -> probatio.Marker:
+def random_label(language: str) -> str:
+    return "Zufällig" if language.split("-")[0] == "de" else "Random"
+
+
+def _sound_select(choices: list[tuple[str, str]], random_text: str) -> SelectSelector:
+    options = [{"value": RANDOM, "label": random_text}] + [{"value": i, "label": t} for i, t in choices]
+    return SelectSelector(SelectSelectorConfig(options=options, mode=SelectSelectorMode.DROPDOWN))
+
+
+def _key(name: str, values: Mapping[str, Any], as_list: bool = False) -> probatio.Marker:
     if name in _OPTIONAL:
-        return probatio.Optional(name, description={"suggested_value": values.get(name)})
+        # A sound is a dict from the media selector or a str from the folder list: offer each only to its own field.
+        value = values.get(name)
+        fits = isinstance(value, str) if as_list else isinstance(value, dict)
+        return probatio.Optional(name, description={"suggested_value": value if fits else None})
     # An alarm stored before a field existed has no value for it: offer the default.
     return probatio.Required(name, default=values.get(name, ALARM_DEFAULTS.get(name)))
 
 
-def alarm_schema(values: Mapping[str, Any], *, per_alarm: bool) -> probatio.Schema:
+def alarm_schema(
+    values: Mapping[str, Any],
+    *,
+    per_alarm: bool,
+    sound_choices: list[tuple[str, str]] | None = None,
+    random_text: str = "Random",
+) -> probatio.Schema:
     """The alarm form, pre-filled from `values`.
 
     Without `per_alarm`: the clock's options, i.e. the defaults for new alarms plus the sleep sounds.
+    With `sound_choices` (the clock has a sound folder), the wake-up and sleep sounds are a list of them.
     """
     fields: dict[Any, Any] = {}
     if per_alarm:
@@ -191,9 +221,17 @@ def alarm_schema(values: Mapping[str, Any], *, per_alarm: bool) -> probatio.Sche
     fields[probatio.Required(CONF_SKIP_HOLIDAYS, default=values[CONF_SKIP_HOLIDAYS])] = BooleanSelector()
     if per_alarm:
         fields[probatio.Required(CONF_ENABLED, default=values.get(CONF_ENABLED, True))] = BooleanSelector()
+        fields[probatio.Required(CONF_MODE, default=values.get(CONF_MODE, MODE_WAKE))] = SelectSelector(
+            SelectSelectorConfig(options=[MODE_WAKE, MODE_REMINDER], mode=SelectSelectorMode.LIST, translation_key="mode")
+        )
     sections = SECTIONS if per_alarm else SECTIONS | SLEEP_SECTION
     for name, keys in sections.items():
-        inner = probatio.Schema({_key(k, values): _FIELDS[k] for k in keys})
+        inner_fields = {}
+        for k in keys:
+            as_list = sound_choices is not None and k in _FOLDER_SOUNDS
+            selector = _sound_select(sound_choices, random_text) if as_list else _FIELDS[k]
+            inner_fields[_key(k, values, as_list)] = selector
+        inner = probatio.Schema(inner_fields)
         fields[probatio.Required(name)] = section(inner, {"collapsed": True})
     return probatio.Schema(fields)
 
@@ -392,21 +430,65 @@ def _supported_countries() -> dict[str, list[str]]:
     return list_supported_countries(include_aliases=False)
 
 
+def _sound_choices(entry: ConfigEntry) -> list[tuple[str, str]] | None:
+    """The clock's folder files, or None without a folder (then the media selector is used)."""
+    if not entry.options.get(CONF_SOUND_FOLDER):
+        return None
+    coordinator = getattr(entry, "runtime_data", None)
+    return coordinator.folder_sounds if coordinator else []
+
+
 class AlarmDefaultsOptionsFlow(OptionsFlow):
-    """The clock's defaults for new alarms."""
+    """The clock's options: first its sound folder, then the defaults for new alarms (listing that folder)."""
+
+    def __init__(self) -> None:
+        self._folder: str | None = None
+        self._choices: list[tuple[str, str]] | None = None
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        current = self.config_entry.options.get(CONF_SOUND_FOLDER)
+        if user_input is not None:
+            self._folder = (user_input.get(CONF_SOUND_FOLDER) or "").strip().strip("/") or None
+            if self._folder is None:
+                self._choices = None
+                return await self.async_step_defaults()
+            key = media_key(self.hass.config.media_dirs)
+            try:
+                if key is None:
+                    raise ValueError("no media directory")
+                self._choices = await async_folder_sounds(self.hass, key, self._folder)
+            except Exception:  # noqa: BLE001 - browsing raises several unrelated types
+                errors["base"] = "folder_unreadable"
+            else:
+                return await self.async_step_defaults()
+        schema = probatio.Schema(
+            {probatio.Optional(CONF_SOUND_FOLDER, description={"suggested_value": current}): TextSelector()}
+        )
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+
+    async def async_step_defaults(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         values, errors = defaults_for(self.config_entry), {}
         if user_input is not None:
             data = alarm_data(user_input)
             if not (errors := order_errors(data)):
-                return self.async_create_entry(data=data)
+                return self.async_create_entry(data={**data, CONF_SOUND_FOLDER: self._folder})
             values |= data
-        schema = alarm_schema(values, per_alarm=False)
-        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+        schema = alarm_schema(
+            values, per_alarm=False, sound_choices=self._choices, random_text=random_label(self.hass.config.language)
+        )
+        return self.async_show_form(step_id="defaults", data_schema=schema, errors=errors)
 
 
 class AlarmSubentryFlow(ConfigSubentryFlow):
+    def _schema(self, values: Mapping[str, Any]) -> probatio.Schema:
+        return alarm_schema(
+            values,
+            per_alarm=True,
+            sound_choices=_sound_choices(self._get_entry()),
+            random_text=random_label(self.hass.config.language),
+        )
+
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         values, errors = defaults_for(self._get_entry()), {}
         if user_input is not None:
@@ -414,8 +496,7 @@ class AlarmSubentryFlow(ConfigSubentryFlow):
             if not (errors := order_errors(data)):
                 return self.async_create_entry(title=data[CONF_LABEL], data=data)
             values |= data
-        schema = alarm_schema(values, per_alarm=True)
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="user", data_schema=self._schema(values), errors=errors)
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         subentry = self._get_reconfigure_subentry()
@@ -425,6 +506,4 @@ class AlarmSubentryFlow(ConfigSubentryFlow):
             if not (errors := order_errors(data)):
                 return self.async_update_and_abort(self._get_entry(), subentry, title=data[CONF_LABEL], data=data)
             values |= data
-        return self.async_show_form(
-            step_id="reconfigure", data_schema=alarm_schema(values, per_alarm=True), errors=errors
-        )
+        return self.async_show_form(step_id="reconfigure", data_schema=self._schema(values), errors=errors)

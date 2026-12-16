@@ -73,6 +73,13 @@
   "options": {
     "step": {
       "init": {
+        "title": "Sound folder",
+        "description": "Optional: a folder in the media directory, such as `wecker/natur`. Its files become the choices for the wake-up and sleep sounds, plus Random (never the same file twice in a row). Leave empty to pick each sound with the media browser.",
+        "data": {
+          "sound_folder": "Sound folder"
+        }
+      },
+      "defaults": {
         "title": "Defaults for new alarms",
         "data": {
           "weekdays": "Days",
@@ -116,12 +123,14 @@
             "data": {
               "light_start_pct": "Light starts at",
               "light_end_pct": "Light at the alarm time",
-              "light_off_at_end": "Turn the light off at the end"
+              "light_off_at_end": "Turn the light off at the end",
+              "blink_s": "Blink every"
             },
             "data_description": {
-              "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has.",
+              "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has. Some lights stay off or flicker below a few percent: if yours does not come on at the start, raise this.",
               "light_end_pct": "The real alarm after the escalation still goes to full.",
-              "light_off_at_end": "After stop or auto-off. Off: the light stays on."
+              "light_off_at_end": "After stop or auto-off. Off: the light stays on.",
+              "blink_s": "While ringing, the light toggles this often (seconds). 0: steady. Meant for reminders."
             }
           },
           "sleep": {
@@ -142,7 +151,8 @@
     },
     "error": {
       "light_order": "The light's start level is above its level at the alarm time.",
-      "volume_order": "The wake-up sound's start volume is above its end volume."
+      "volume_order": "The wake-up sound's start volume is above its end volume.",
+      "folder_unreadable": "This folder cannot be read. Give the path inside the media directory, such as wecker/natur."
     }
   },
   "config_subentries": {
@@ -159,10 +169,12 @@
             "time": "Time",
             "weekdays": "Days",
             "skip_holidays": "Skip public holidays",
-            "enabled": "Enabled"
+            "enabled": "Enabled",
+            "mode": "Kind"
           },
           "data_description": {
-            "weekdays": "None selected: rings once."
+            "weekdays": "None selected: rings once.",
+            "mode": "Wake: light and sound fade in before the time. Reminder: rings at the time, without a fade; the light may blink and is put back afterwards."
           },
           "sections": {
             "sounds": {
@@ -199,12 +211,14 @@
               "data": {
                 "light_start_pct": "Light starts at",
                 "light_end_pct": "Light at the alarm time",
-                "light_off_at_end": "Turn the light off at the end"
+                "light_off_at_end": "Turn the light off at the end",
+                "blink_s": "Blink every"
               },
               "data_description": {
-                "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has.",
+                "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has. Some lights stay off or flicker below a few percent: if yours does not come on at the start, raise this.",
                 "light_end_pct": "The real alarm after the escalation still goes to full.",
-                "light_off_at_end": "After stop or auto-off. Off: the light stays on."
+                "light_off_at_end": "After stop or auto-off. Off: the light stays on.",
+                "blink_s": "While ringing, the light toggles this often (seconds). 0: steady. Meant for reminders."
               }
             }
           }
@@ -216,10 +230,12 @@
             "time": "Time",
             "weekdays": "Days",
             "skip_holidays": "Skip public holidays",
-            "enabled": "Enabled"
+            "enabled": "Enabled",
+            "mode": "Kind"
           },
           "data_description": {
-            "weekdays": "None selected: rings once."
+            "weekdays": "None selected: rings once.",
+            "mode": "Wake: light and sound fade in before the time. Reminder: rings at the time, without a fade; the light may blink and is put back afterwards."
           },
           "sections": {
             "sounds": {
@@ -256,12 +272,14 @@
               "data": {
                 "light_start_pct": "Light starts at",
                 "light_end_pct": "Light at the alarm time",
-                "light_off_at_end": "Turn the light off at the end"
+                "light_off_at_end": "Turn the light off at the end",
+                "blink_s": "Blink every"
               },
               "data_description": {
-                "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has.",
+                "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has. Some lights stay off or flicker below a few percent: if yours does not come on at the start, raise this.",
                 "light_end_pct": "The real alarm after the escalation still goes to full.",
-                "light_off_at_end": "After stop or auto-off. Off: the light stays on."
+                "light_off_at_end": "After stop or auto-off. Off: the light stays on.",
+                "blink_s": "While ringing, the light toggles this often (seconds). 0: steady. Meant for reminders."
               }
             }
           }
@@ -283,6 +301,12 @@
         "fri": "Friday",
         "sat": "Saturday",
         "sun": "Sunday"
+      }
+    },
+    "mode": {
+      "options": {
+        "wake": "Wake up",
+        "reminder": "Reminder"
       }
     }
   },

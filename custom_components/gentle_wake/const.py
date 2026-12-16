@@ -36,13 +36,17 @@ CONF_VOLUME_ALARM = "volume_alarm"
 CONF_LIGHT_START = "light_start_pct"
 CONF_LIGHT_END = "light_end_pct"
 CONF_LIGHT_OFF_AT_END = "light_off_at_end"
+CONF_MODE = "mode"  # MODE_WAKE or MODE_REMINDER
+CONF_BLINK = "blink_s"  # while ringing, toggle the light every n seconds; 0 = steady
+MODE_WAKE = "wake"
+MODE_REMINDER = "reminder"
 
 # Form sections: how the alarm form groups its fields. Stored data is flat.
 SECTIONS: dict[str, tuple[str, ...]] = {
     "sounds": (CONF_SOUND, CONF_ALARM_SOUND),
     "timing": (CONF_LIGHT_LEAD, CONF_SOUND_LEAD, CONF_ESCALATION, CONF_SNOOZE, CONF_MAX_SNOOZES, CONF_AUTO_OFF),
     "volume": (CONF_VOLUME_START, CONF_VOLUME_END, CONF_VOLUME_ALARM),
-    "light": (CONF_LIGHT_START, CONF_LIGHT_END, CONF_LIGHT_OFF_AT_END),
+    "light": (CONF_LIGHT_START, CONF_LIGHT_END, CONF_LIGHT_OFF_AT_END, CONF_BLINK),
 }
 
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")  # index = date.weekday()
@@ -64,10 +68,15 @@ ALARM_DEFAULTS: dict[str, object] = {
     CONF_LIGHT_START: 0.4,
     CONF_LIGHT_END: 100,
     CONF_LIGHT_OFF_AT_END: False,
+    CONF_MODE: MODE_WAKE,
+    CONF_BLINK: 0,
 }
 
 # Sleep sounds: per clock, in the clock's options next to the alarm defaults.
 CONF_SLEEP_SOUND = "sleep_sound"
+# A folder in the media directory ("wecker/natur"): its files become the choices for the wake-up and
+# sleep sounds, plus random. Clock option, not per alarm.
+CONF_SOUND_FOLDER = "sound_folder"
 CONF_SLEEP_DURATION = "sleep_duration_min"
 CONF_SLEEP_VOLUME_START = "sleep_volume_start"
 CONF_SLEEP_VOLUME_END = "sleep_volume_end"

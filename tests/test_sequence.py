@@ -9,11 +9,13 @@ from custom_components.gentle_wake.sequence import (
     Phase,
     Play,
     LightOff,
+    LightOn,
     SetLight,
     SetVolume,
     SleepPlan,
     StopMedia,
     alarm_step,
+    leads,
     sleep_step,
     start_time,
 )
@@ -145,3 +147,46 @@ def test_seek_position():
     assert seek_position(3600, 1200, 0.5) == 1200.0  # anywhere in the first 40 of 60 min
     assert seek_position(3600, 1200, 0.0) == 0.0
     assert seek_position(600, 1200, 0.9) == 0.0  # shorter than needed: from the start
+
+
+REMINDER = AlarmPlan.from_settings(RING, {**ALARM_DEFAULTS, "mode": "reminder", "blink_s": 10, "max_snoozes": 1})
+
+
+def test_reminder_has_no_lead_and_rings_at_its_time():
+    assert leads({**ALARM_DEFAULTS, "mode": "reminder"}) == (0, 0)
+    assert leads(ALARM_DEFAULTS) == (30, 10)
+    assert start_time(RING, *leads({**ALARM_DEFAULTS, "mode": "reminder"}), has_light=True) == RING
+    s, cmds, nxt = alarm_step(REMINDER, AlarmState(), at(7, 0), None, playing=False, light_ok=True)
+    assert s.phase is Phase.ALARM
+    assert cmds == [StopMedia(), SetLight(255, 5000, 0), SetVolume(0.7), Play("alarm")]
+    assert nxt == at(7, 0, 5)  # the sound check comes before the first blink
+
+
+def test_blink_toggles_the_light_while_ringing():
+    s, _, _ = alarm_step(REMINDER, AlarmState(), at(7, 0), None, playing=False, light_ok=True)
+    s, cmds, nxt = alarm_step(REMINDER, s, at(7, 0, 5), None, playing=True, light_ok=True)
+    assert cmds == [] and nxt == at(7, 0, 10)  # next: the blink
+    s, cmds, _ = alarm_step(REMINDER, s, at(7, 0, 10), None, playing=True, light_ok=True)
+    assert cmds == [LightOff()] and not s.light_on
+    s, cmds, _ = alarm_step(REMINDER, s, at(7, 0, 20), None, playing=True, light_ok=True)
+    assert cmds == [LightOn()] and s.light_on
+    # A reminder's light is restored by the runner: no light command at the end.
+    _, cmds, _ = alarm_step(REMINDER, s, at(7, 0, 21), Event.STOP, playing=True, light_ok=True)
+    assert cmds == [StopMedia()]
+
+
+def test_wake_alarm_stopped_between_blinks_leaves_the_light_on():
+    plan = AlarmPlan.from_settings(RING, {**ALARM_DEFAULTS, "blink_s": 5})
+    dark = AlarmState(Phase.ALARM, 0, at(7, 40), at(7, 11), light_on=False)
+    _, cmds, _ = alarm_step(plan, dark, at(7, 10, 30), Event.STOP, playing=True, light_ok=True)
+    assert cmds == [StopMedia(), LightOn()]
+
+
+def test_a_light_that_cannot_dim_switches_on_at_the_alarm_time():
+    plan = AlarmPlan.from_settings(RING, ALARM_DEFAULTS, dimmable=False)
+    _, cmds, _ = alarm_step(plan, AlarmState(), at(6, 40), None, playing=False, light_ok=True)
+    assert not any(isinstance(c, (SetLight, LightOn)) for c in cmds)  # no fade
+    _, cmds, _ = alarm_step(plan, AlarmState(), at(7, 1), None, playing=True, light_ok=True)
+    assert cmds[0] == LightOn()
+    _, cmds, _ = alarm_step(plan, AlarmState(), at(7, 10), None, playing=True, light_ok=True)
+    assert LightOn() in cmds and not any(isinstance(c, SetLight) for c in cmds)

@@ -43,6 +43,25 @@ hard-coded player and one light. It worked but could not grow.
 - The clock's **reconfigure** flow changes the name, area, player and light. It moves the device to the
   new area. A change to the clock's data reloads the entry.
 
+## Sound folder, reminders, quick settings (decided 2026-12-16)
+
+- **Sound folder (clock option, optional):** a folder in the local media directory, such as `wecker/natur`.
+  With one, the wake-up and sleep sound fields list its files plus **random** (never the same file twice in a
+  row), in the flows and in the card. Without one, they use the media selector. A stored sound is a media
+  selector value (dict), a media-source id (str) or `random`; all three resolve at ring time. The folder's
+  files are read when the clock loads and when its options change.
+- **Mode per alarm: wake (default) or reminder.** A reminder has no lead and no escalation: at its time it
+  rings at once, with the alarm sound and the light. Its light need not be dimmable.
+- **Blink (per alarm, seconds, 0 = steady):** while ringing, the light toggles every *n* seconds. Meant for
+  reminders, allowed for any alarm. A reminder restores the light afterwards (a scene snapshot taken at the
+  start), since it was not meant to light the room.
+- **Lights that cannot dim** may be the clock's light (shown with "all areas"). A wake alarm then switches
+  the light on at the alarm time instead of fading.
+- **Low brightness:** some lights stay off or flicker below a few percent. The form says so next to the start
+  level.
+- **Card quick settings:** a collapsed section per alarm with the sound and the light and sound leads.
+- **`integration_type: device`:** with `hub`, Home Assistant called the clocks "hubs".
+
 ## Entities
 
 Each alarm is a device under the clock, with entities: `switch` enabled, `time` alarm time, `sensor` next ring (timestamp),

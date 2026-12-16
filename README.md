@@ -12,6 +12,8 @@ ramps up during the minutes before the alarm time, then a real alarm rings until
 
 - alarm clocks as devices, each with a media player, a dimmable light or both, suggested from its room's devices (any other room's work too)
 - an optional presence gate: if the sensor says nobody is there when an alarm would start, it does not ring
+- a sound folder per clock: pick its files, or random (never the same twice in a row), instead of the media browser
+- reminders: ring at their time without a fade, with any light (it need not dim), optionally blinking, and the light put back afterwards
 - any number of alarms per clock, each with its own weekdays, sound, lead times, volumes, light levels and snooze
 - a dashboard card for daily use: times, days, on/off, skip, stop and snooze
 - skip public holidays, skip the next *n* occurrences
@@ -38,7 +40,7 @@ The integration loads its card on every dashboard by itself; there is no resourc
 that was open during the install does not know the card yet and shows a configuration error: use
 *⋮ → Reload resources*, or reload the page. In a
 dashboard: *Add card → Gentle Wake*, then pick the clock. It shows the clock's alarms with their next
-ring, sorted by time, and lets you change the time, the days and the name, switch an alarm on or off, skip its next
+ring, sorted by time, and lets you change the time, the days and the name, the sound and the lead times (under *Settings*), switch an alarm on or off, skip its next
 occurrence, add and delete alarms, and stop or snooze one that is ringing. Defaults, sounds, lead times
 and volumes stay in the integration's settings.
 

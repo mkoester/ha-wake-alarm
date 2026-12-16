@@ -11,7 +11,7 @@
     "conversation"
   ],
   "documentation": "https://github.com/mkoester/ha-gentle-wake",
-  "integration_type": "hub",
+  "integration_type": "device",
   "iot_class": "calculated",
   "requirements": [
     "holidays>=0.106"

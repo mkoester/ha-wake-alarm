@@ -8,7 +8,7 @@ driver (`runner.py`) owns the clock, the devices and the waiting.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
@@ -16,17 +16,20 @@ from typing import Any
 from .const import (
     ALARM_DEFAULTS,
     CONF_AUTO_OFF,
+    CONF_BLINK,
     CONF_ESCALATION,
     CONF_LIGHT_LEAD,
     CONF_LIGHT_END,
     CONF_LIGHT_OFF_AT_END,
     CONF_LIGHT_START,
     CONF_MAX_SNOOZES,
+    CONF_MODE,
     CONF_SNOOZE,
     CONF_SOUND_LEAD,
     CONF_VOLUME_ALARM,
     CONF_VOLUME_END,
     CONF_VOLUME_START,
+    MODE_REMINDER,
 )
 from .ramp import KELVIN_ALARM, brightness, color_temp_kelvin, progress, volume
 
@@ -62,6 +65,11 @@ class LightOff:
 
 
 @dataclass(frozen=True)
+class LightOn:
+    """On, as it was last: for a light that cannot dim, and for each blink."""
+
+
+@dataclass(frozen=True)
 class SetVolume:
     level: float
 
@@ -76,7 +84,7 @@ class StopMedia:
     pass
 
 
-type Command = SetLight | LightOff | SetVolume | Play | StopMedia
+type Command = SetLight | LightOn | LightOff | SetVolume | Play | StopMedia
 
 
 # --- the alarm --------------------------------------------------------------------
@@ -97,17 +105,23 @@ class AlarmPlan:
     light_start_pct: float
     light_end_pct: float
     light_off_at_end: bool
+    reminder: bool = False  # rings at its time, no fade; the light is restored afterwards
+    blink: timedelta | None = None  # while ringing, toggle the light this often
+    dimmable: bool = True  # False: the light is only switched, never faded
 
     @classmethod
-    def from_settings(cls, ring: datetime, s: Mapping[str, Any]) -> AlarmPlan:
+    def from_settings(cls, ring: datetime, s: Mapping[str, Any], dimmable: bool = True) -> AlarmPlan:
         def minutes(key: str) -> timedelta:
             return timedelta(minutes=s[key])
 
+        reminder = is_reminder(s)
+        light_lead, sound_lead = leads(s)
+        blink_s = s.get(CONF_BLINK, ALARM_DEFAULTS[CONF_BLINK])
         return cls(
             ring=ring,
-            light_lead=minutes(CONF_LIGHT_LEAD),
-            sound_lead=minutes(CONF_SOUND_LEAD),
-            escalation=minutes(CONF_ESCALATION),
+            light_lead=timedelta(minutes=light_lead),
+            sound_lead=timedelta(minutes=sound_lead),
+            escalation=timedelta(0) if reminder else minutes(CONF_ESCALATION),
             snooze=minutes(CONF_SNOOZE),
             max_snoozes=s[CONF_MAX_SNOOZES],
             auto_off=minutes(CONF_AUTO_OFF),
@@ -117,6 +131,9 @@ class AlarmPlan:
             light_start_pct=s.get(CONF_LIGHT_START, ALARM_DEFAULTS[CONF_LIGHT_START]),
             light_end_pct=s.get(CONF_LIGHT_END, ALARM_DEFAULTS[CONF_LIGHT_END]),
             light_off_at_end=s.get(CONF_LIGHT_OFF_AT_END, ALARM_DEFAULTS[CONF_LIGHT_OFF_AT_END]),
+            reminder=reminder,
+            blink=timedelta(seconds=blink_s) if blink_s else None,
+            dimmable=dimmable,
         )
 
     @property
@@ -132,6 +149,15 @@ class AlarmPlan:
         return self.ring + self.escalation
 
 
+def is_reminder(s: Mapping[str, Any]) -> bool:
+    return s.get(CONF_MODE) == MODE_REMINDER
+
+
+def leads(s: Mapping[str, Any]) -> tuple[int, int]:
+    """Light and sound lead in minutes; a reminder has none."""
+    return (0, 0) if is_reminder(s) else (s[CONF_LIGHT_LEAD], s[CONF_SOUND_LEAD])
+
+
 def start_time(
     ring: datetime, light_lead_min: int, sound_lead_min: int, has_light: bool, has_player: bool = True
 ) -> datetime:
@@ -145,6 +171,8 @@ class AlarmState:
     phase: Phase = Phase.FADE
     snoozes: int = 0
     until: datetime | None = None  # ALARM: auto-off; SNOOZED: when it rings again
+    next_blink: datetime | None = None  # ALARM with blink: when the light toggles next
+    light_on: bool = True  # ALARM with blink: the light's state since the last toggle
 
 
 type Step = tuple[AlarmState, list[Command], datetime | None]
@@ -172,7 +200,12 @@ def alarm_step(
             assert state.until is not None
             if now >= state.until:
                 return _done(plan, state, light_ok)
-            return state, [] if playing else [Play("alarm")], min(now + ALARM_TICK, state.until)
+            cmds: list[Command] = [] if playing else [Play("alarm")]
+            if plan.blink and light_ok and state.next_blink is not None and now >= state.next_blink:
+                state = replace(state, light_on=not state.light_on, next_blink=now + plan.blink)
+                cmds.append(LightOn() if state.light_on else LightOff())
+            marks = [now + ALARM_TICK, state.until] + ([state.next_blink] if state.next_blink else [])
+            return state, cmds, min(marks)
         case Phase.SNOOZED:
             assert state.until is not None
             if now >= state.until:
@@ -184,7 +217,9 @@ def alarm_step(
 
 def _fade(plan: AlarmPlan, now: datetime, playing: bool, light_ok: bool) -> list[Command]:
     cmds: list[Command] = []
-    if light_ok and now >= plan.light_from:
+    if light_ok and not plan.dimmable and now >= plan.ring:
+        cmds.append(LightOn())  # cannot fade: on at the alarm time
+    elif light_ok and plan.dimmable and now >= plan.light_from:
         p = progress(now, plan.light_from, plan.ring)
         cmds.append(SetLight(brightness(p, plan.light_start_pct, plan.light_end_pct), color_temp_kelvin(p), FADE_TICK.total_seconds()))
     if now >= plan.sound_from:
@@ -202,19 +237,27 @@ def _next_fade_step(plan: AlarmPlan, now: datetime) -> datetime:
 
 
 def _done(plan: AlarmPlan, state: AlarmState, light_ok: bool) -> Step:
-    """The end: by stop or auto-off. The light stays on unless the alarm says otherwise."""
+    """The end: by stop or auto-off. The light stays on unless the alarm says otherwise.
+
+    A reminder's light is put back by the runner (its snapshot), so it gets no command here.
+    """
     cmds: list[Command] = [StopMedia()]
-    if plan.light_off_at_end and light_ok:
-        cmds.append(LightOff())
+    if light_ok and not plan.reminder:
+        if plan.light_off_at_end:
+            cmds.append(LightOff())
+        elif not state.light_on:
+            cmds.append(LightOn())  # stopped between two blinks: a wake light stays on
     return AlarmState(Phase.DONE, state.snoozes), cmds, None
 
 
 def _ring(plan: AlarmPlan, state: AlarmState, now: datetime, light_ok: bool) -> Step:
     cmds: list[Command] = [StopMedia()]
     if light_ok:
-        cmds.append(SetLight(255, KELVIN_ALARM, 0))
+        cmds.append(SetLight(255, KELVIN_ALARM, 0) if plan.dimmable else LightOn())
     cmds += [SetVolume(plan.volume_alarm), Play("alarm")]
-    return AlarmState(Phase.ALARM, state.snoozes, now + plan.auto_off), cmds, now + ALARM_TICK
+    next_blink = now + plan.blink if plan.blink else None
+    nxt = min([now + ALARM_TICK] + ([next_blink] if next_blink else []))
+    return AlarmState(Phase.ALARM, state.snoozes, now + plan.auto_off, next_blink, True), cmds, nxt
 
 
 # --- sleep sounds -----------------------------------------------------------------

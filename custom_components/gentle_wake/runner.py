@@ -9,12 +9,14 @@ from datetime import datetime
 import logging
 import random
 from typing import Any
+from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from .sequence import Command, Event, LightOff, Play, SetLight, SetVolume, StopMedia, seek_position
+from .const import DOMAIN
+from .sequence import Command, Event, LightOff, LightOn, Play, SetLight, SetVolume, StopMedia, seek_position
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,6 +45,7 @@ class Runner:
         media: Mapping[str, Mapping[str, Any] | None],
         step: StepFn,
         seek_needed: Mapping[str, float] | None = None,
+        restore_light: bool = False,
     ) -> None:
         self.hass = hass
         self.player = player
@@ -53,6 +56,8 @@ class Runner:
         # player that can seek; the file plays from the start until the player reports
         # its duration, so the seek happens one step after playback starts.
         self._seek_needed = seek_needed or {}
+        # A reminder puts the light back as it was: a scene snapshot before, applied after.
+        self._restore_scene = f"{DOMAIN}_{uuid4().hex[:12]}" if restore_light and light else None
         self._to_seek: str | None = None
         self._seeked: set[str] = set()
         self._event: Event | None = None
@@ -64,6 +69,8 @@ class Runner:
 
     async def run(self) -> None:
         volume_before = self._attr(self.player, "volume_level")
+        if self._restore_scene:
+            await self._service("scene", "create", {"scene_id": self._restore_scene, "snapshot_entities": [self.light]})
         try:
             while True:
                 event, self._event = self._event, None
@@ -82,6 +89,9 @@ class Runner:
             await self._call("media_player", "media_stop", {})
             if volume_before is not None:
                 await self._call("media_player", "volume_set", {"volume_level": volume_before})
+            if self._restore_scene:
+                await self._call("scene", "turn_on", {}, f"scene.{self._restore_scene}")
+                await self._call("scene", "delete", {}, f"scene.{self._restore_scene}")
 
     # --- devices ---------------------------------------------------------------------
 
@@ -120,6 +130,8 @@ class Runner:
                 if set(self._attr(self.light, "supported_color_modes") or ()) - _NO_COLOR_TEMP:
                     data["color_temp_kelvin"] = kelvin
                 await self._call("light", "turn_on", data, self.light)
+            case LightOn():
+                await self._call("light", "turn_on", {}, self.light)
             case LightOff():
                 await self._call("light", "turn_off", {}, self.light)
             case SetVolume(level=level):
@@ -147,7 +159,10 @@ class Runner:
         """A failing device must not end the alarm: log and carry on. No target: nothing to do."""
         if (target := entity_id or self.player) is None:
             return
+        await self._service(domain, service, {"entity_id": target, **data})
+
+    async def _service(self, domain: str, service: str, data: dict[str, Any]) -> None:
         try:
-            await self.hass.services.async_call(domain, service, {"entity_id": target, **data}, blocking=True)
+            await self.hass.services.async_call(domain, service, data, blocking=True)
         except (HomeAssistantError, ValueError) as err:
-            _LOGGER.warning("%s.%s on %s failed: %s", domain, service, target, err)
+            _LOGGER.warning("%s.%s with %s failed: %s", domain, service, data, err)

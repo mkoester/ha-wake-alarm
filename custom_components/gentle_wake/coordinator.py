@@ -27,7 +27,6 @@ from .const import (
     CONF_ESCALATION,
     CONF_LABEL,
     CONF_LIGHT,
-    CONF_LIGHT_LEAD,
     CONF_PLAYER,
     CONF_PRESENCE,
     CONF_SKIP_HOLIDAYS,
@@ -36,7 +35,7 @@ from .const import (
     CONF_SLEEP_VOLUME_END,
     CONF_SLEEP_VOLUME_START,
     CONF_SOUND,
-    CONF_SOUND_LEAD,
+    CONF_SOUND_FOLDER,
     CONF_SUBDIVISION,
     CONF_TIME,
     CONF_WEEKDAYS,
@@ -45,10 +44,11 @@ from .const import (
     SUBENTRY_ALARM,
     WEEKDAYS,
 )
+from .folder import RANDOM, async_folder_sounds, media_item, media_key
 from .runner import Runner
 from .schedule import next_occurrence
 from .sounds import ALARM, NATURE
-from .sequence import AlarmPlan, AlarmState, Event, Phase, SleepPlan, alarm_step, sleep_step, start_time
+from .sequence import AlarmPlan, AlarmState, Event, Phase, SleepPlan, alarm_step, leads, sleep_step, start_time
 from .targets import is_present
 
 if TYPE_CHECKING:
@@ -103,6 +103,8 @@ class ClockCoordinator:
         self._state = state
         self._holidays = holidays
         self._clock_data = dict(entry.data)
+        self._folder_path = entry.options.get(CONF_SOUND_FOLDER)
+        self.folder_sounds: list[tuple[str, str]] = []  # (media-source id, title) of the sound folder
         self._alarm_ids = self._current_alarm_ids()
         self._listeners: list[CALLBACK_TYPE] = []
         self._pending: dict[str, tuple[datetime, datetime]] = {}  # alarm → (ring, start)
@@ -143,7 +145,35 @@ class ClockCoordinator:
         return self._alarm_ids
 
     def needs_reload(self) -> bool:
-        return self._current_alarm_ids() != self._alarm_ids or dict(self.entry.data) != self._clock_data
+        return (
+            self._current_alarm_ids() != self._alarm_ids
+            or dict(self.entry.data) != self._clock_data
+            or self.entry.options.get(CONF_SOUND_FOLDER) != self._folder_path  # re-read the folder
+        )
+
+    async def async_load_folder(self) -> None:
+        """Read the sound folder's files; a folder that cannot be read leaves the list empty."""
+        if not self._folder_path or (key := media_key(self.hass.config.media_dirs)) is None:
+            return
+        try:
+            self.folder_sounds = await async_folder_sounds(self.hass, key, self._folder_path)
+        except Exception as err:  # noqa: BLE001 - browsing raises several unrelated types
+            _LOGGER.warning("Sound folder %s cannot be read: %s", self._folder_path, err)
+
+    def _sound(self, value: Any) -> dict[str, Any] | None:
+        """A stored sound → a media item; random picks from the folder, never last time's file."""
+        item = media_item(value, self.folder_sounds, self._state.get(LAST_SOUND), random.random())
+        if item and value == RANDOM:
+            self._state[LAST_SOUND] = item["media_content_id"]
+            self._save()
+        return item
+
+    def _light_dimmable(self) -> bool:
+        """From the light's colour modes; unknown counts as dimmable (the old behaviour)."""
+        light = self.entry.data.get(CONF_LIGHT)
+        state = self.hass.states.get(light) if light else None
+        modes = state.attributes.get("supported_color_modes") if state else None
+        return not modes or bool(set(modes) - {"onoff", "unknown"})
 
     def alarm(self, alarm_id: str) -> Mapping[str, Any]:
         return self.entry.subentries[alarm_id].data
@@ -248,7 +278,7 @@ class ClockCoordinator:
         for aid in self._alarm_ids:
             if (ring := self._occurrence(aid, now, 0)) is not None:
                 a = self.alarm(aid)
-                self._pending[aid] = (ring, start_time(ring, a[CONF_LIGHT_LEAD], a[CONF_SOUND_LEAD], self.has_light, self.has_player))
+                self._pending[aid] = (ring, start_time(ring, *leads(a), self.has_light, self.has_player))
         midnight = dt_util.start_of_local_day(now + timedelta(days=1))
         # A start already in the past (an alarm set inside its lead time) fires at once.
         fire_at = min([*(start for _, start in self._pending.values()), midnight])
@@ -297,12 +327,14 @@ class ClockCoordinator:
             return
         self.stop_sleep_sounds()
         a = self.alarm(alarm_id)
-        self.alarm_run = AlarmRun(alarm_id, AlarmPlan.from_settings(ring, a), self._notify)
-        sound = a.get(CONF_SOUND) or self._bundled(NATURE)
-        media = {"sound": sound, "alarm": a.get(CONF_ALARM_SOUND) or self._bundled(ALARM) or sound}
+        self.alarm_run = AlarmRun(alarm_id, AlarmPlan.from_settings(ring, a, self._light_dimmable()), self._notify)
+        sound = self._sound(a.get(CONF_SOUND)) or self._bundled(NATURE)
+        media = {"sound": sound, "alarm": self._sound(a.get(CONF_ALARM_SOUND)) or self._bundled(ALARM) or sound}
         plan = self.alarm_run.plan
         needed = {"sound": (plan.escalate_at - plan.sound_from).total_seconds()}
-        self._alarm_runner = self._launch(media, self.alarm_run.step, "alarm", self._alarm_finished, needed)
+        self._alarm_runner = self._launch(
+            media, self.alarm_run.step, "alarm", self._alarm_finished, needed, restore_light=plan.reminder
+        )
         self._notify()
 
     @callback
@@ -343,7 +375,7 @@ class ClockCoordinator:
             return sleep_step(plan, now, event, playing)
 
         self._sleep_runner = self._launch(
-            {"sleep": o.get(CONF_SLEEP_SOUND) or self._bundled(NATURE)}, step, "sleep", self._sleep_finished, {"sleep": plan.duration.total_seconds()}
+            {"sleep": self._sound(o.get(CONF_SLEEP_SOUND)) or self._bundled(NATURE)}, step, "sleep", self._sleep_finished, {"sleep": plan.duration.total_seconds()}
         )
         self._notify()
 
@@ -368,9 +400,12 @@ class ClockCoordinator:
             self._save()
         return item
 
-    def _launch(self, media, step, name: str, finished: CALLBACK_TYPE, seek_needed: dict[str, float]) -> Runner:
+    def _launch(
+        self, media, step, name: str, finished: CALLBACK_TYPE, seek_needed: dict[str, float], restore_light: bool = False
+    ) -> Runner:
         runner = Runner(
-            self.hass, self.entry.data.get(CONF_PLAYER), self.entry.data.get(CONF_LIGHT), media, step, seek_needed
+            self.hass, self.entry.data.get(CONF_PLAYER), self.entry.data.get(CONF_LIGHT), media, step, seek_needed,
+            restore_light,
         )
         task = self.entry.async_create_background_task(
             self.hass, runner.run(), f"{DOMAIN} {self.entry.title} {name}"

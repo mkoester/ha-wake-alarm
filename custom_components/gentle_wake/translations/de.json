@@ -81,7 +81,7 @@
           "free_days_all_day_only": "Nur ganztägige Termine"
         },
         "data_description": {
-          "free_days_calendar": "Für Urlaub oder Krankheit, zum Beispiel ein lokaler Kalender. Krank: einen ganztägigen Termin eintragen.",
+          "free_days_calendar": "Für Urlaub oder Krankheit, zum Beispiel lokale Kalender. Mehrere sind möglich; ein freier Tag in einem davon zählt. Krank: einen ganztägigen Termin eintragen.",
           "free_days_all_day_only": "An: Ein Termin mit Uhrzeit macht seinen Tag nicht frei."
         }
       },

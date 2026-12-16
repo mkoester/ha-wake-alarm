@@ -64,8 +64,8 @@ hard-coded player and one light. It worked but could not grow.
 
 ## Days off: holidays and a calendar (decided 2026-12-16)
 
-- **Free-days calendar (clock option, optional):** a `calendar` entity, for example a local calendar for
-  vacation. Every day an event touches is a day off, like a public holiday. A multi-day event covers each of
+- **Free-days calendars (clock option, optional):** one or more `calendar` entities, for example local
+  calendars for vacation and sick days. Every day an event touches is a day off, like a public holiday. A multi-day event covers each of
   its days, and an all-day event's end date is exclusive, as in the calendar API. **Only all-day events count
   by default** (a switch next to the calendar): an appointment with a time should not silence the next morning. A sick day is an all-day
   event; for a single day, "skip next" does the same.

@@ -87,6 +87,7 @@ from .const import (
 )
 from .folder import RANDOM, async_folder_sounds, media_key
 from .form import flatten, order_errors
+from .schedule import calendar_list
 from .targets import PRESENCE_DOMAINS, Candidate, suggest
 
 # --- target suggestions ----------------------------------------------------------
@@ -453,7 +454,7 @@ class AlarmDefaultsOptionsFlow(OptionsFlow):
         options = self.config_entry.options
         if user_input is not None:
             self._clock_options = {
-                CONF_FREE_DAYS_CALENDAR: user_input.get(CONF_FREE_DAYS_CALENDAR),
+                CONF_FREE_DAYS_CALENDAR: calendar_list(user_input.get(CONF_FREE_DAYS_CALENDAR)),
                 CONF_ALL_DAY_ONLY: user_input.get(CONF_ALL_DAY_ONLY, True),
             }
             self._folder = (user_input.get(CONF_SOUND_FOLDER) or "").strip().strip("/") or None
@@ -476,8 +477,9 @@ class AlarmDefaultsOptionsFlow(OptionsFlow):
                     CONF_SOUND_FOLDER, description={"suggested_value": values.get(CONF_SOUND_FOLDER)}
                 ): TextSelector(),
                 probatio.Optional(
-                    CONF_FREE_DAYS_CALENDAR, description={"suggested_value": values.get(CONF_FREE_DAYS_CALENDAR)}
-                ): EntitySelector(EntitySelectorConfig(domain="calendar")),
+                    CONF_FREE_DAYS_CALENDAR,
+                    description={"suggested_value": calendar_list(values.get(CONF_FREE_DAYS_CALENDAR))},
+                ): EntitySelector(EntitySelectorConfig(domain="calendar", multiple=True)),
                 probatio.Optional(CONF_ALL_DAY_ONLY, default=values.get(CONF_ALL_DAY_ONLY, True)): BooleanSelector(),
             }
         )

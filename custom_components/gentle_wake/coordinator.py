@@ -53,7 +53,7 @@ from .const import (
 )
 from .folder import RANDOM, async_folder_sounds, media_item, media_key
 from .runner import Runner
-from .schedule import DaysOff, SEARCH_DAYS, days_of_events, next_occurrence
+from .schedule import DaysOff, SEARCH_DAYS, calendar_list, days_of_events, next_occurrence
 from .sounds import ALARM, NATURE
 from .sequence import AlarmPlan, AlarmState, Event, Phase, SleepPlan, alarm_step, leads, sleep_step, start_time
 from .targets import is_present
@@ -111,7 +111,7 @@ class ClockCoordinator:
         self._holidays = holidays
         self._clock_data = dict(entry.data)
         self._folder_path = entry.options.get(CONF_SOUND_FOLDER)
-        self._calendar = entry.options.get(CONF_FREE_DAYS_CALENDAR)
+        self._calendars = calendar_list(entry.options.get(CONF_FREE_DAYS_CALENDAR))
         self._all_day_only = entry.options.get(CONF_ALL_DAY_ONLY, True)
         self._free_days: frozenset[date] = frozenset()  # from the free-days calendar
         self._unsub_calendar: list[CALLBACK_TYPE] = []
@@ -160,13 +160,13 @@ class ClockCoordinator:
             self._current_alarm_ids() != self._alarm_ids
             or dict(self.entry.data) != self._clock_data
             or self.entry.options.get(CONF_SOUND_FOLDER) != self._folder_path  # re-read the folder
-            or self.entry.options.get(CONF_FREE_DAYS_CALENDAR) != self._calendar
+            or calendar_list(self.entry.options.get(CONF_FREE_DAYS_CALENDAR)) != self._calendars
             or self.entry.options.get(CONF_ALL_DAY_ONLY, True) != self._all_day_only
         )
 
     async def async_load_free_days(self) -> None:
-        """Read the free-days calendar for the scheduler's horizon. Unreadable: keep the last days."""
-        if not self._calendar:
+        """Read the free-days calendars for the scheduler's horizon. Unreadable: keep the last days."""
+        if not self._calendars:
             return
         start = dt_util.start_of_local_day()
         try:
@@ -174,18 +174,18 @@ class ClockCoordinator:
                 "calendar",
                 "get_events",
                 {
-                    "entity_id": self._calendar,
+                    "entity_id": self._calendars,
                     "start_date_time": start.isoformat(),
                     "end_date_time": (start + timedelta(days=SEARCH_DAYS)).isoformat(),
                 },
                 blocking=True,
                 return_response=True,
             )
-            events = (response or {}).get(self._calendar, {}).get("events", [])
+            events = [e for cal in self._calendars for e in (response or {}).get(cal, {}).get("events", [])]
             all_day_only = self.entry.options.get(CONF_ALL_DAY_ONLY, True)
             self._free_days = days_of_events(events, dt_util.get_default_time_zone(), all_day_only)
         except (HomeAssistantError, KeyError, ValueError) as err:
-            _LOGGER.warning("Free-days calendar %s cannot be read: %s", self._calendar, err)
+            _LOGGER.warning("Free-days calendars %s cannot be read: %s", self._calendars, err)
 
     async def _async_reread_free_days(self, *_: Any) -> None:
         await self.async_load_free_days()
@@ -296,11 +296,11 @@ class ClockCoordinator:
 
     @callback
     def start(self) -> None:
-        if self._calendar:
+        if self._calendars:
             # Events are added without the entity changing, hence the interval as well.
             self._unsub_calendar = [
                 async_track_time_interval(self.hass, self._async_reread_free_days, timedelta(minutes=30)),
-                async_track_state_change_event(self.hass, [self._calendar], self._async_reread_free_days),
+                async_track_state_change_event(self.hass, self._calendars, self._async_reread_free_days),
             ]
         self.refresh()
 

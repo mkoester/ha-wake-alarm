@@ -449,12 +449,15 @@ async def test_free_days_calendar(hass: HomeAssistant, calls, freezer):
         {"start": "2026-12-16T09:00:00+01:00", "end": "2026-12-16T10:00:00+01:00", "summary": "Zahnarzt"},
     ]
 
+    sick: list[dict] = []
+
     async def get_events(call):
-        return {"calendar.frei": {"events": list(events)}}
+        assert call.data["entity_id"] == ["calendar.frei", "calendar.krank"]
+        return {"calendar.frei": {"events": list(events)}, "calendar.krank": {"events": list(sick)}}
 
     hass.services.async_register("calendar", "get_events", get_events, supports_response=SupportsResponse.ONLY)
     freezer.move_to(at(14, 21))  # Monday evening
-    options = {**ALARM_DEFAULTS, **SLEEP_DEFAULTS, "free_days_calendar": "calendar.frei"}
+    options = {**ALARM_DEFAULTS, **SLEEP_DEFAULTS, "free_days_calendar": ["calendar.frei", "calendar.krank"]}
     entry = await _setup(
         hass,
         _alarm("Work", weekdays=["mon", "tue", "wed", "thu", "fri"], skip_holidays=True),
@@ -466,8 +469,8 @@ async def test_free_days_calendar(hass: HomeAssistant, calls, freezer):
     # An alarm that does not skip days off ignores the calendar.
     assert hass.states.get("sensor.gym_next_ring").state == at(15, 7).astimezone(ZoneInfo("UTC")).isoformat()
 
-    # Called in sick for Wednesday: picked up within 30 minutes, without touching the clock.
-    events.append({"start": "2026-12-16", "end": "2026-12-17", "summary": "krank"})
+    # Called in sick for Wednesday, in the second calendar: picked up within 30 minutes.
+    sick.append({"start": "2026-12-16", "end": "2026-12-17", "summary": "krank"})
     await tick(hass, freezer, at(14, 21, 31))
     assert hass.states.get("sensor.work_next_ring").state == at(17, 7).astimezone(ZoneInfo("UTC")).isoformat()
     await _teardown(hass, entry)

@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.gentle_wake.schedule import DaysOff, days_of_events, next_occurrence, ring_time
+from custom_components.gentle_wake.schedule import DaysOff, calendar_list, days_of_events, next_occurrence, ring_time
 
 TZ = ZoneInfo("Europe/Berlin")
 WORKDAYS = frozenset(range(5))
@@ -129,3 +129,9 @@ def test_weekly_alarm_skips_a_vacation_week():
     vacation = days_of_events([{"start": "2026-12-21", "end": "2026-12-26"}], TZ)  # Mon–Fri
     ring = next_occurrence(now, time(6, 30), frozenset(range(5)), True, DaysOff(frozenset(), vacation))
     assert ring == datetime(2026, 12, 28, 6, 30, tzinfo=TZ)
+
+
+def test_calendar_list_reads_old_and_new_storage():
+    assert calendar_list("calendar.frei") == ["calendar.frei"]  # one calendar, stored as a str
+    assert calendar_list(["calendar.a", "calendar.b"]) == ["calendar.a", "calendar.b"]
+    assert calendar_list(None) == [] and calendar_list([]) == []

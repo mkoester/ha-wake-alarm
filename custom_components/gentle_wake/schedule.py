@@ -89,6 +89,13 @@ def _instant_or_day(value: str, tz: tzinfo) -> date | datetime:
     return (moment if moment.tzinfo else moment.replace(tzinfo=tz)).astimezone(tz)
 
 
+def calendar_list(value: Any) -> list[str]:
+    """The free-days calendars as stored: a list, or one entity id as a str (before 2026-12-16)."""
+    if not value:
+        return []
+    return [value] if isinstance(value, str) else list(value)
+
+
 def is_all_day(event: Mapping[str, Any]) -> bool:
     """The calendar API gives an all-day event's bounds as dates, a timed one's as datetimes."""
     return len(event["start"]) == 10

@@ -1,6 +1,6 @@
 [project]
 name = "ha-gentle-wake"
-version = "0.1.0"
+version = "0.1.1"
 description = "Home Assistant integration: wake-up alarms with a light fade and sound ramp"
 requires-python = ">=3.14"
 license = "MIT"

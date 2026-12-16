@@ -16,7 +16,7 @@ ramps up during the minutes before the alarm time, then a real alarm rings until
 - reminders: ring at their time without a fade, with any light (it need not dim), optionally blinking, and the light put back afterwards
 - any number of alarms per clock, each with its own weekdays, sound, lead times, volumes, light levels and snooze
 - a dashboard card for daily use: times, days, on/off, skip, stop and snooze
-- skip public holidays, skip the next *n* occurrences
+- skip days off: public holidays, and the days of a calendar you choose (vacation, sick days; all-day events only by default), per alarm; skip the next *n* occurrences
 - your own sounds from the media browser, or the bundled ones
 - falling-asleep sounds that fade out
 - voice control in German and English through sentence triggers, so it works with Speech-to-Phrase

@@ -12,7 +12,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 
 from homeassistant.config_entries import ConfigSubentryData
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, SupportsResponse
 from homeassistant.helpers import area_registry as ar
 
 from custom_components.gentle_wake.const import ALARM_DEFAULTS, DOMAIN, SLEEP_DEFAULTS, SUBENTRY_ALARM
@@ -440,4 +440,34 @@ async def test_light_that_cannot_dim_is_switched_not_faded(hass: HomeAssistant, 
     assert ringing(hass).state == "on" and calls["light"] == []  # no fade
     await tick(hass, freezer, at(15, 7, 0))
     assert calls["light"][-1].data == {"entity_id": LIGHT}  # on, without brightness
+    await _teardown(hass, entry)
+
+
+async def test_free_days_calendar(hass: HomeAssistant, calls, freezer):
+    events = [
+        {"start": "2026-12-15", "end": "2026-12-16", "summary": "Urlaub"},  # Tuesday: a day off
+        {"start": "2026-12-16T09:00:00+01:00", "end": "2026-12-16T10:00:00+01:00", "summary": "Zahnarzt"},
+    ]
+
+    async def get_events(call):
+        return {"calendar.frei": {"events": list(events)}}
+
+    hass.services.async_register("calendar", "get_events", get_events, supports_response=SupportsResponse.ONLY)
+    freezer.move_to(at(14, 21))  # Monday evening
+    options = {**ALARM_DEFAULTS, **SLEEP_DEFAULTS, "free_days_calendar": "calendar.frei"}
+    entry = await _setup(
+        hass,
+        _alarm("Work", weekdays=["mon", "tue", "wed", "thu", "fri"], skip_holidays=True),
+        _alarm("Gym", weekdays=["tue"], skip_holidays=False),
+        options=options,
+    )
+    # The vacation Tuesday is skipped; Wednesday's appointment is not a day off (all-day events only).
+    assert hass.states.get("sensor.work_next_ring").state == at(16, 7).astimezone(ZoneInfo("UTC")).isoformat()
+    # An alarm that does not skip days off ignores the calendar.
+    assert hass.states.get("sensor.gym_next_ring").state == at(15, 7).astimezone(ZoneInfo("UTC")).isoformat()
+
+    # Called in sick for Wednesday: picked up within 30 minutes, without touching the clock.
+    events.append({"start": "2026-12-16", "end": "2026-12-17", "summary": "krank"})
+    await tick(hass, freezer, at(14, 21, 31))
+    assert hass.states.get("sensor.work_next_ring").state == at(17, 7).astimezone(ZoneInfo("UTC")).isoformat()
     await _teardown(hass, entry)

@@ -40,12 +40,14 @@ from homeassistant.helpers.selector import (
 from .const import (
     ALARM_DEFAULTS,
     CONF_ALARM_SOUND,
+    CONF_ALL_DAY_ONLY,
     CONF_AREA,
     CONF_AUTO_OFF,
     CONF_BLINK,
     CONF_COUNTRY,
     CONF_ENABLED,
     CONF_ESCALATION,
+    CONF_FREE_DAYS_CALENDAR,
     CONF_LABEL,
     CONF_LIGHT,
     CONF_LIGHT_END,
@@ -439,16 +441,21 @@ def _sound_choices(entry: ConfigEntry) -> list[tuple[str, str]] | None:
 
 
 class AlarmDefaultsOptionsFlow(OptionsFlow):
-    """The clock's options: first its sound folder, then the defaults for new alarms (listing that folder)."""
+    """The clock's options: first its sound folder and free-days calendar, then the defaults for new alarms."""
 
     def __init__(self) -> None:
         self._folder: str | None = None
         self._choices: list[tuple[str, str]] | None = None
+        self._clock_options: dict[str, Any] = {}  # calendar and its all-day switch, from the first step
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
-        current = self.config_entry.options.get(CONF_SOUND_FOLDER)
+        options = self.config_entry.options
         if user_input is not None:
+            self._clock_options = {
+                CONF_FREE_DAYS_CALENDAR: user_input.get(CONF_FREE_DAYS_CALENDAR),
+                CONF_ALL_DAY_ONLY: user_input.get(CONF_ALL_DAY_ONLY, True),
+            }
             self._folder = (user_input.get(CONF_SOUND_FOLDER) or "").strip().strip("/") or None
             if self._folder is None:
                 self._choices = None
@@ -462,8 +469,17 @@ class AlarmDefaultsOptionsFlow(OptionsFlow):
                 errors["base"] = "folder_unreadable"
             else:
                 return await self.async_step_defaults()
+        values = user_input or options
         schema = probatio.Schema(
-            {probatio.Optional(CONF_SOUND_FOLDER, description={"suggested_value": current}): TextSelector()}
+            {
+                probatio.Optional(
+                    CONF_SOUND_FOLDER, description={"suggested_value": values.get(CONF_SOUND_FOLDER)}
+                ): TextSelector(),
+                probatio.Optional(
+                    CONF_FREE_DAYS_CALENDAR, description={"suggested_value": values.get(CONF_FREE_DAYS_CALENDAR)}
+                ): EntitySelector(EntitySelectorConfig(domain="calendar")),
+                probatio.Optional(CONF_ALL_DAY_ONLY, default=values.get(CONF_ALL_DAY_ONLY, True)): BooleanSelector(),
+            }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
 
@@ -472,7 +488,7 @@ class AlarmDefaultsOptionsFlow(OptionsFlow):
         if user_input is not None:
             data = alarm_data(user_input)
             if not (errors := order_errors(data)):
-                return self.async_create_entry(data={**data, CONF_SOUND_FOLDER: self._folder})
+                return self.async_create_entry(data={**data, CONF_SOUND_FOLDER: self._folder, **self._clock_options})
             values |= data
         schema = alarm_schema(
             values, per_alarm=False, sound_choices=self._choices, random_text=random_label(self.hass.config.language)

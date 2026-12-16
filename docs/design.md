@@ -62,6 +62,22 @@ hard-coded player and one light. It worked but could not grow.
 - **Card quick settings:** a collapsed section per alarm with the sound and the light and sound leads.
 - **`integration_type: device`:** with `hub`, Home Assistant called the clocks "hubs".
 
+## Days off: holidays and a calendar (decided 2026-12-16)
+
+- **Free-days calendar (clock option, optional):** a `calendar` entity, for example a local calendar for
+  vacation. Every day an event touches is a day off, like a public holiday. A multi-day event covers each of
+  its days, and an all-day event's end date is exclusive, as in the calendar API. **Only all-day events count
+  by default** (a switch next to the calendar): an appointment with a time should not silence the next morning. A sick day is an all-day
+  event; for a single day, "skip next" does the same.
+- **One switch per alarm:** `skip_holidays` now means **skip days off**, the public holidays and the
+  calendar's days. The key stays, so stored alarms keep their choice. One-off alarms ignore days off, as before.
+- **Reading the calendar:** `calendar.get_events` for the next 400 days (the scheduler's search horizon),
+  when the clock loads, every 30 minutes, at the midnight refresh and when the calendar entity changes. An
+  unreadable calendar logs a warning and keeps the days it last read, none at first: the alarm rings rather
+  than staying silent.
+  `schedule.days_of_events` turns the events into dates (pure), `schedule.DaysOff` joins them with the
+  holidays.
+
 ## Entities
 
 Each alarm is a device under the clock, with entities: `switch` enabled, `time` alarm time, `sensor` next ring (timestamp),

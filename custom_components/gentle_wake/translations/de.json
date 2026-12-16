@@ -73,20 +73,27 @@
   "options": {
     "step": {
       "init": {
-        "title": "Klangordner",
-        "description": "Optional: ein Ordner im Medienverzeichnis, etwa `wecker/natur`. Seine Dateien stehen dann für Weck- und Schlafklang zur Wahl, dazu Zufällig (nie zweimal dieselbe Datei hintereinander). Leer lassen, um jeden Klang im Medienbrowser zu wählen.",
+        "title": "Einstellungen des Weckers",
+        "description": "Optionale Einstellungen dieses Weckers. Klangordner: ein Ordner im Medienverzeichnis, etwa `wecker/natur`; seine Dateien stehen dann für Weck- und Schlafklang zur Wahl, dazu Zufällig (nie zweimal dieselbe Datei hintereinander). Leer lassen, um jeden Klang im Medienbrowser zu wählen. Kalender für freie Tage: Jeder Tag mit einem Termin darin ist frei wie ein Feiertag, für Wecker, die freie Tage überspringen.",
         "data": {
-          "sound_folder": "Klangordner"
+          "sound_folder": "Klangordner",
+          "free_days_calendar": "Kalender für freie Tage",
+          "free_days_all_day_only": "Nur ganztägige Termine"
+        },
+        "data_description": {
+          "free_days_calendar": "Für Urlaub oder Krankheit, zum Beispiel ein lokaler Kalender. Krank: einen ganztägigen Termin eintragen.",
+          "free_days_all_day_only": "An: Ein Termin mit Uhrzeit macht seinen Tag nicht frei."
         }
       },
       "defaults": {
         "title": "Vorgaben für neue Wecker",
         "data": {
           "weekdays": "Tage",
-          "skip_holidays": "An Feiertagen nicht klingeln"
+          "skip_holidays": "Freie Tage überspringen"
         },
         "data_description": {
-          "weekdays": "Keiner gewählt: klingelt einmal."
+          "weekdays": "Keiner gewählt: klingelt einmal.",
+          "skip_holidays": "Die Feiertage des Landes und die Tage im Kalender für freie Tage. Einmalige Wecker klingeln immer."
         },
         "sections": {
           "sounds": {
@@ -168,13 +175,14 @@
             "label": "Name",
             "time": "Uhrzeit",
             "weekdays": "Tage",
-            "skip_holidays": "An Feiertagen nicht klingeln",
+            "skip_holidays": "Freie Tage überspringen",
             "enabled": "Aktiv",
             "mode": "Art"
           },
           "data_description": {
             "weekdays": "Keiner gewählt: klingelt einmal.",
-            "mode": "Wecken: Licht und Klang blenden vor der Uhrzeit ein. Erinnern: klingelt zur Uhrzeit, ohne Einblenden; das Licht kann blinken und wird danach wiederhergestellt."
+            "mode": "Wecken: Licht und Klang blenden vor der Uhrzeit ein. Erinnern: klingelt zur Uhrzeit, ohne Einblenden; das Licht kann blinken und wird danach wiederhergestellt.",
+            "skip_holidays": "Die Feiertage des Landes und die Tage im Kalender für freie Tage. Einmalige Wecker klingeln immer."
           },
           "sections": {
             "sounds": {
@@ -229,13 +237,14 @@
             "label": "Name",
             "time": "Uhrzeit",
             "weekdays": "Tage",
-            "skip_holidays": "An Feiertagen nicht klingeln",
+            "skip_holidays": "Freie Tage überspringen",
             "enabled": "Aktiv",
             "mode": "Art"
           },
           "data_description": {
             "weekdays": "Keiner gewählt: klingelt einmal.",
-            "mode": "Wecken: Licht und Klang blenden vor der Uhrzeit ein. Erinnern: klingelt zur Uhrzeit, ohne Einblenden; das Licht kann blinken und wird danach wiederhergestellt."
+            "mode": "Wecken: Licht und Klang blenden vor der Uhrzeit ein. Erinnern: klingelt zur Uhrzeit, ohne Einblenden; das Licht kann blinken und wird danach wiederhergestellt.",
+            "skip_holidays": "Die Feiertage des Landes und die Tage im Kalender für freie Tage. Einmalige Wecker klingeln immer."
           },
           "sections": {
             "sounds": {

@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.gentle_wake.schedule import next_occurrence, ring_time
+from custom_components.gentle_wake.schedule import DaysOff, days_of_events, next_occurrence, ring_time
 
 TZ = ZoneInfo("Europe/Berlin")
 WORKDAYS = frozenset(range(5))
@@ -93,3 +93,39 @@ def test_dst_fall_back_keeps_wall_time():
     ring = next_occurrence(datetime(2026, 10, 24, 21, tzinfo=TZ), SEVEN, frozenset({6}))
     assert ring == datetime(2026, 10, 25, 7, tzinfo=TZ)
     assert ring.utcoffset().total_seconds() == 3600
+
+
+
+
+def test_days_of_events_all_day_and_timed():
+    events = [
+        {"start": "2026-12-21", "end": "2026-12-23"},  # all-day, end exclusive: 21st and 22nd
+        {"start": "2026-12-28T08:00:00+01:00", "end": "2026-12-28T12:00:00+01:00"},  # part of a day
+        {"start": "2027-01-04T22:00:00+01:00", "end": "2027-01-06T00:00:00+01:00"},  # ends at midnight
+        {"start": "2027-01-10T23:30:00+00:00", "end": "2027-01-10T23:45:00+00:00"},  # UTC: already the 11th in Berlin
+    ]
+    assert days_of_events(events, TZ) == {
+        date(2026, 12, 21), date(2026, 12, 22), date(2026, 12, 28),
+        date(2027, 1, 4), date(2027, 1, 5), date(2027, 1, 11),
+    }
+
+
+def test_days_of_events_all_day_only():
+    events = [
+        {"start": "2026-12-21", "end": "2026-12-22"},  # vacation day
+        {"start": "2026-12-28T08:00:00+01:00", "end": "2026-12-28T09:00:00+01:00"},  # an appointment
+    ]
+    assert days_of_events(events, TZ, all_day_only=True) == {date(2026, 12, 21)}
+    assert days_of_events(events, TZ) == {date(2026, 12, 21), date(2026, 12, 28)}
+
+
+def test_days_off_joins_holidays_and_calendar():
+    off = DaysOff(holidays={date(2026, 12, 25)}, free=frozenset({date(2026, 12, 21)}))
+    assert date(2026, 12, 25) in off and date(2026, 12, 21) in off and date(2026, 12, 22) not in off
+
+
+def test_weekly_alarm_skips_a_vacation_week():
+    now = datetime(2026, 12, 18, 21, 0, tzinfo=TZ)  # Friday evening
+    vacation = days_of_events([{"start": "2026-12-21", "end": "2026-12-26"}], TZ)  # Mon–Fri
+    ring = next_occurrence(now, time(6, 30), frozenset(range(5)), True, DaysOff(frozenset(), vacation))
+    assert ring == datetime(2026, 12, 28, 6, 30, tzinfo=TZ)

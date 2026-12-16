@@ -77,6 +77,9 @@ CONF_SLEEP_SOUND = "sleep_sound"
 # A folder in the media directory ("wecker/natur"): its files become the choices for the wake-up and
 # sleep sounds, plus random. Clock option, not per alarm.
 CONF_SOUND_FOLDER = "sound_folder"
+# A calendar entity: every day an event touches is a day off, like a public holiday. Clock option.
+CONF_FREE_DAYS_CALENDAR = "free_days_calendar"
+CONF_ALL_DAY_ONLY = "free_days_all_day_only"  # default True: a timed appointment is not a day off
 CONF_SLEEP_DURATION = "sleep_duration_min"
 CONF_SLEEP_VOLUME_START = "sleep_volume_start"
 CONF_SLEEP_VOLUME_END = "sleep_volume_end"

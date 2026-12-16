@@ -73,20 +73,27 @@
   "options": {
     "step": {
       "init": {
-        "title": "Sound folder",
-        "description": "Optional: a folder in the media directory, such as `wecker/natur`. Its files become the choices for the wake-up and sleep sounds, plus Random (never the same file twice in a row). Leave empty to pick each sound with the media browser.",
+        "title": "Clock settings",
+        "description": "Optional settings of this clock. Sound folder: a folder in the media directory, such as `wecker/natur`; its files become the choices for the wake-up and sleep sounds, plus Random (never the same file twice in a row). Leave empty to pick each sound with the media browser. Free-days calendar: every day with an event in it is a day off, like a public holiday, for alarms that skip days off.",
         "data": {
-          "sound_folder": "Sound folder"
+          "sound_folder": "Sound folder",
+          "free_days_calendar": "Free-days calendar",
+          "free_days_all_day_only": "Only all-day events"
+        },
+        "data_description": {
+          "free_days_calendar": "For vacation or sick days, for example a local calendar. A sick day: add an all-day event.",
+          "free_days_all_day_only": "On: an appointment with a time does not make its day a day off."
         }
       },
       "defaults": {
         "title": "Defaults for new alarms",
         "data": {
           "weekdays": "Days",
-          "skip_holidays": "Skip public holidays"
+          "skip_holidays": "Skip days off"
         },
         "data_description": {
-          "weekdays": "None selected: rings once."
+          "weekdays": "None selected: rings once.",
+          "skip_holidays": "Public holidays of the clock's country, and the days of its free-days calendar. One-off alarms always ring."
         },
         "sections": {
           "sounds": {
@@ -168,13 +175,14 @@
             "label": "Name",
             "time": "Time",
             "weekdays": "Days",
-            "skip_holidays": "Skip public holidays",
+            "skip_holidays": "Skip days off",
             "enabled": "Enabled",
             "mode": "Kind"
           },
           "data_description": {
             "weekdays": "None selected: rings once.",
-            "mode": "Wake: light and sound fade in before the time. Reminder: rings at the time, without a fade; the light may blink and is put back afterwards."
+            "mode": "Wake: light and sound fade in before the time. Reminder: rings at the time, without a fade; the light may blink and is put back afterwards.",
+            "skip_holidays": "Public holidays of the clock's country, and the days of its free-days calendar. One-off alarms always ring."
           },
           "sections": {
             "sounds": {
@@ -229,13 +237,14 @@
             "label": "Name",
             "time": "Time",
             "weekdays": "Days",
-            "skip_holidays": "Skip public holidays",
+            "skip_holidays": "Skip days off",
             "enabled": "Enabled",
             "mode": "Kind"
           },
           "data_description": {
             "weekdays": "None selected: rings once.",
-            "mode": "Wake: light and sound fade in before the time. Reminder: rings at the time, without a fade; the light may blink and is put back afterwards."
+            "mode": "Wake: light and sound fade in before the time. Reminder: rings at the time, without a fade; the light may blink and is put back afterwards.",
+            "skip_holidays": "Public holidays of the clock's country, and the days of its free-days calendar. One-off alarms always ring."
           },
           "sections": {
             "sounds": {

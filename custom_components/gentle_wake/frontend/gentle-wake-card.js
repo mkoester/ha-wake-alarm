@@ -3,7 +3,20 @@
 // Plain custom elements, no Lit and no build step. Data comes from gentle_wake.list, changes go
 // through the integration's actions, so the card needs no entity ids.
 
-import { WEEKDAYS, describeDays, describeRing, esc, hhmm, texts, toggleDay } from "./gentle-wake-lib.js";
+import {
+  WEEKDAYS,
+  describeDays,
+  describeRing,
+  esc,
+  formatTime,
+  hhmm,
+  isAutoLabel,
+  parseTime,
+  sortAlarms,
+  texts,
+  toggleDay,
+  useAmPm,
+} from "./gentle-wake-lib.js";
 
 const DOMAIN = "gentle_wake";
 
@@ -19,7 +32,11 @@ const STYLE = `
     padding: 12px 0; border-top: 1px solid var(--divider-color); }
   .alarm.off .time, .alarm.off .label { opacity: 0.5; }
   .time { font-size: 1.8em; font-family: inherit; background: none; border: none; color: var(--primary-text-color);
-    padding: 0; width: 5.2em; }
+    padding: 0; width: 3.2em; }
+  .time.ampm { width: 4.6em; }
+  .time:focus { outline: none; border-bottom: 1px solid var(--primary-color); }
+  .area { color: var(--secondary-text-color); font-weight: 400; }
+  .settings { background: none; border: none; cursor: pointer; color: var(--secondary-text-color); padding: 0 4px; }
   .label { font: inherit; background: none; border: none; border-bottom: 1px solid transparent; padding: 0;
     color: var(--primary-text-color); width: 100%; }
   .label:focus { outline: none; border-bottom-color: var(--primary-color); }
@@ -146,11 +163,17 @@ class GentleWakeCard extends HTMLElement {
     this._bind();
   }
 
+  get _amPm() {
+    return useAmPm(this._hass?.locale);
+  }
+
   _renderClock(t) {
     const { clock, alarms } = this._data;
     const tz = this._hass.config?.time_zone;
     const now = new Date();
-    const next = clock.next_ring ? `${t.next}: ${describeRing(clock.next_ring, now, tz, t)}` : t.none;
+    const amPm = this._amPm;
+    const next = clock.next_ring ? `${t.next}: ${describeRing(clock.next_ring, now, tz, t, amPm)}` : t.none;
+    const area = clock.area ? ` <span class="area">(${esc(clock.area)})</span>` : "";
     const running = clock.ringing
       ? `<div class="running">
            <span class="phase">${esc(t.phases[clock.phase] || clock.phase)}</span>
@@ -158,21 +181,26 @@ class GentleWakeCard extends HTMLElement {
            <button class="solid" data-act="stop">${esc(t.stop)}</button>
          </div>`
       : "";
-    const rows = alarms.map((a) => this._renderAlarm(a, t, now, tz)).join("");
+    const rows = sortAlarms(alarms).map((a) => this._renderAlarm(a, t, now, tz, amPm)).join("");
     const error = this._error ? `<div class="error">${esc(this._error)}</div>` : "";
     return `
-      <div class="header"><span class="name">${esc(clock.name)}</span><span class="next">${esc(next)}</span></div>
+      <div class="header">
+        <span class="name">${esc(clock.name)}${area}
+          <button class="settings" data-act="settings" title="${esc(t.settings)}" aria-label="${esc(t.settings)}"><ha-icon icon="mdi:cog"></ha-icon></button>
+        </span>
+        <span class="next">${esc(next)}</span>
+      </div>
       ${running}${error}${rows}
       <button class="add" data-act="add">+ ${esc(t.add)}</button>`;
   }
 
-  _renderAlarm(a, t, now, tz) {
+  _renderAlarm(a, t, now, tz, amPm) {
     const id = esc(a.alarm_id);
     const days = WEEKDAYS.map(
       (d, i) =>
         `<button class="day ${a.weekdays.includes(d) ? "on" : ""}" data-act="day" data-id="${id}" data-day="${d}">${esc(t.days[i])}</button>`,
     ).join("");
-    let status = a.enabled && a.next_ring ? describeRing(a.next_ring, now, tz, t) : t.off;
+    let status = a.enabled && a.next_ring ? describeRing(a.next_ring, now, tz, t, amPm) : t.off;
     status = `${describeDays(a.weekdays, t)} · ${status}`;
     if (a.skip_count) status += ` · ${t.skipped(a.skip_count)}`;
     const skip = a.skip_count
@@ -182,8 +210,10 @@ class GentleWakeCard extends HTMLElement {
         : "";
     return `
       <div class="alarm ${a.enabled ? "" : "off"}">
-        <input class="time" type="time" value="${esc(hhmm(a.time))}" data-act="time" data-id="${id}">
-        <input class="label" value="${esc(a.label)}" data-act="label" data-id="${id}" aria-label="Name">
+        <input class="time ${amPm ? "ampm" : ""}" type="text" inputmode="text" autocomplete="off"
+          value="${esc(formatTime(a.time, amPm))}" data-act="time" data-id="${id}" aria-label="${esc(t.clock)}">
+        <input class="label" value="${esc(isAutoLabel(a.label, a.time) ? "" : a.label)}" placeholder="${esc(t.name)}"
+          data-act="label" data-id="${id}" aria-label="${esc(t.name)}">
         <ha-switch data-act="enabled" data-id="${id}" ${a.enabled ? "checked" : ""}></ha-switch>
         <div class="days">${days}</div>
         <div class="actions">
@@ -208,8 +238,22 @@ class GentleWakeCard extends HTMLElement {
     root.querySelectorAll("input").forEach((el) => {
       el.addEventListener("change", () => {
         const id = el.dataset.id;
-        if (el.dataset.act === "time" && el.value) this._act("update", { alarm_id: id, time: `${el.value}:00` });
-        if (el.dataset.act === "label" && el.value.trim()) this._act("update", { alarm_id: id, label: el.value.trim() });
+        const a = this._alarm(id);
+        if (el.dataset.act === "time") {
+          const time = parseTime(el.value);
+          if (time === null) {
+            this._error = this._t.badTime(el.value);
+            el.value = formatTime(a.time, this._amPm); // back to what is stored
+            this._renderPending = true;
+            return;
+          }
+          if (time !== a.time) this._act("update", { alarm_id: id, time });
+        }
+        if (el.dataset.act === "label") {
+          // An emptied name goes back to the automatic one, the time.
+          const label = el.value.trim() || hhmm(a.time);
+          if (label !== a.label) this._act("update", { alarm_id: id, label });
+        }
       });
       el.addEventListener("keydown", (ev) => ev.key === "Enter" && el.blur());
       el.addEventListener("blur", () => this._renderPending && setTimeout(() => this._render()));
@@ -219,6 +263,13 @@ class GentleWakeCard extends HTMLElement {
         const id = el.dataset.id;
         const a = this._alarm(id);
         switch (el.dataset.act) {
+          case "settings": {
+            // The integration's page: the clock's ⚙ holds the defaults, each alarm's ⋮ → Reconfigure its own.
+            const path = `/config/integrations/integration/${DOMAIN}`;
+            window.history.pushState(null, "", path);
+            window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } }));
+            return undefined;
+          }
           case "add":
             return this._act("create", { ...clock, time: "07:00:00" });
           case "stop":
@@ -232,7 +283,8 @@ class GentleWakeCard extends HTMLElement {
             return this._act("skip", { alarm_id: id, count: 0 });
           case "delete":
             // eslint-disable-next-line no-alert
-            if (window.confirm(this._t.confirmRemove(a.label))) return this._act("delete", { alarm_id: id });
+            if (window.confirm(this._t.confirmRemove(isAutoLabel(a.label, a.time) ? formatTime(a.time, this._amPm) : a.label)))
+              return this._act("delete", { alarm_id: id });
             return undefined;
           default:
             return undefined;

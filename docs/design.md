@@ -194,8 +194,15 @@ A Lovelace card for one clock, for daily use. The defaults and the lead times st
 flows. Its config is `entry` (the clock's config entry id), picked in the visual editor with a config entry
 selector.
 
-- **Shown:** the clock's name and its next alarm, and a row per alarm with its time, label, weekdays (none
-  means once), an on/off switch and its next ring. While an alarm runs: its phase, and *Stop* and *Snooze*.
+- **Shown:** the clock's name, its room and its next alarm, and a row per alarm with its time, label, weekdays
+  (none means once), an on/off switch and its next ring. While an alarm runs: its phase, and *Stop* and *Snooze*.
+  A ⚙ opens the integration's page, where the clock holds the defaults and each alarm its own settings.
+- **Order:** by time of day, then name. Sorting by next ring made a row jump when it was switched off.
+- **Times follow Home Assistant's 12/24-hour setting** (the profile's time format, else the language; the
+  frontend's `useAmPm` rule). A text field, not `<input type=time>`: the browser formats that one by its own
+  locale and showed "A"/"P" in a 24-hour setup. It takes "6:40", "0640", "6.40", "6:40 pm".
+- **Names:** a new alarm is named after its time, and that automatic name follows a time change. The card
+  shows it as an empty name field, so it does not look like a second time.
 - **Actions:** add an alarm (07:00, the clock's default weekdays), change the time, toggle a weekday, switch it
   on or off, skip the next occurrence or undo the skips, delete it after a confirmation.
 - **Data:** `gentle_wake.list` with `clock`, which also returns the clock (name, ringing, phase). Changes go

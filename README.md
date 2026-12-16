@@ -38,7 +38,7 @@ The integration loads its card on every dashboard by itself; there is no resourc
 that was open during the install does not know the card yet and shows a configuration error: use
 *⋮ → Reload resources*, or reload the page. In a
 dashboard: *Add card → Gentle Wake*, then pick the clock. It shows the clock's alarms with their next
-ring, and lets you change the time, the days and the name, switch an alarm on or off, skip its next
+ring, sorted by time, and lets you change the time, the days and the name, switch an alarm on or off, skip its next
 occurrence, add and delete alarms, and stop or snooze one that is ringing. Defaults, sounds, lead times
 and volumes stay in the integration's settings.
 

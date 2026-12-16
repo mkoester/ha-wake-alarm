@@ -9,11 +9,12 @@ import probatio
 from homeassistant.config_entries import ConfigEntryState, ConfigSubentry
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
-from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import area_registry as ar, config_validation as cv, device_registry as dr
 
 from .config_flow import defaults_for
 from .const import (
     ALARM_DEFAULTS,
+    CONF_AREA,
     CONF_ENABLED,
     CONF_LABEL,
     CONF_TIME,
@@ -100,12 +101,22 @@ def describe(c: ClockCoordinator, alarm_id: str) -> dict[str, Any]:
     }
 
 
+def _area_name(c: ClockCoordinator) -> str | None:
+    """The room the clock's device is in (the user may have moved it), else the one it was set up for."""
+    hass = c.hass
+    device = c.clock_device_id and dr.async_get(hass).async_get(c.clock_device_id)
+    area_id = (device.area_id if device else None) or c.entry.data.get(CONF_AREA)
+    area = ar.async_get(hass).async_get_area(area_id) if area_id else None
+    return area.name if area else None
+
+
 def describe_clock(c: ClockCoordinator) -> dict[str, Any]:
     run = c.alarm_run
     nxt = c.next_clock_ring()
     return {
         "clock_id": c.entry.entry_id,
         "name": c.entry.title,
+        "area": _area_name(c),
         "has_player": c.has_player,
         "has_light": c.has_light,
         "next_ring": nxt.isoformat() if nxt else None,
@@ -139,9 +150,14 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     async def update(call: ServiceCall) -> None:
         alarm_id = call.data[ATTR_ALARM_ID]
+        c = _find_alarm(hass, alarm_id)
         changes: dict[str, Any] = {}
         if CONF_TIME in call.data:
             changes[CONF_TIME] = call.data[CONF_TIME].replace(microsecond=0).isoformat()
+            # A name that is only the old time (the default) follows the new time.
+            old = c.alarm(alarm_id)
+            if old[CONF_LABEL] == old[CONF_TIME][:5]:
+                changes[CONF_LABEL] = changes[CONF_TIME][:5]
         if CONF_WEEKDAYS in call.data:
             changes[CONF_WEEKDAYS] = [d for d in WEEKDAYS if d in call.data[CONF_WEEKDAYS]]
         if label := (call.data.get(CONF_LABEL) or "").strip():
@@ -149,7 +165,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         if CONF_ENABLED in call.data:
             changes[CONF_ENABLED] = call.data[CONF_ENABLED]
         if changes:
-            _find_alarm(hass, alarm_id).update_alarm(alarm_id, **changes)
+            c.update_alarm(alarm_id, **changes)
 
     async def skip(call: ServiceCall) -> None:
         alarm_id = call.data[ATTR_ALARM_ID]

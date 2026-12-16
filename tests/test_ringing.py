@@ -13,6 +13,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import area_registry as ar
 
 from custom_components.gentle_wake.const import ALARM_DEFAULTS, DOMAIN, SLEEP_DEFAULTS, SUBENTRY_ALARM
 
@@ -313,6 +314,7 @@ async def test_light_only_clock_fades_from_the_light_lead_and_has_no_sleep_sound
 
 async def test_services_for_the_card(hass: HomeAssistant, calls, freezer):
     freezer.move_to(at(14, 21))  # Monday evening
+    assert ar.async_get(hass).async_create("Bedroom").id == "bedroom"  # the clock's area id in _setup
     entry = await _setup(hass)
 
     # Without weekdays, a new alarm takes the clock's default days (Mon–Fri).
@@ -320,6 +322,12 @@ async def test_services_for_the_card(hass: HomeAssistant, calls, freezer):
     await settle(hass)
     aid = resp["alarm_id"]
     assert entry.subentries[aid].data["weekdays"] == ["mon", "tue", "wed", "thu", "fri"]
+    assert entry.subentries[aid].title == "06:15"  # no name given: the time
+
+    # The automatic name follows the time; a name of its own (below) does not.
+    await hass.services.async_call(DOMAIN, "update", {"alarm_id": aid, "time": "06:20:00"}, blocking=True)
+    await settle(hass)
+    assert (entry.subentries[aid].title, entry.subentries[aid].data["label"]) == ("06:20", "06:20")
 
     await hass.services.async_call(
         DOMAIN, "update",
@@ -339,7 +347,7 @@ async def test_services_for_the_card(hass: HomeAssistant, calls, freezer):
     assert alarm["skip_count"] == 1
     assert alarm["next_ring"] == at(20, 6, 40).isoformat()  # Wednesday skipped: Sunday
     assert listed["clock"] == {
-        "clock_id": entry.entry_id, "name": "Bedroom", "has_player": True, "has_light": True,
+        "clock_id": entry.entry_id, "name": "Bedroom", "area": "Bedroom", "has_player": True, "has_light": True,
         "next_ring": at(20, 6, 40).isoformat(), "ringing": False, "phase": None, "ringing_alarm_id": None,
     }
 

@@ -5,7 +5,9 @@
     "frontend",
     "http"
   ],
-  "codeowners": [],
+  "codeowners": [
+    "@mkoester"
+  ],
   "config_flow": true,
   "dependencies": [
     "conversation"
@@ -13,6 +15,7 @@
   "documentation": "https://github.com/mkoester/ha-gentle-wake",
   "integration_type": "device",
   "iot_class": "calculated",
+  "issue_tracker": "https://github.com/mkoester/ha-gentle-wake/issues",
   "requirements": [
     "holidays>=0.106"
   ],

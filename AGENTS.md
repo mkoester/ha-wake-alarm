@@ -43,6 +43,14 @@ private repos. Notes on how it is deployed at home belong in that homelab's own 
   wait for: use the `settle` helper in `tests/test_ringing.py`.
 - Home Assistant reports timestamp states in UTC: compare against `utc(...)`, not local ISO strings.
 - `pytest -p no:logging` breaks the harness's `caplog` ("recursive dependency").
+- **The card has no test of its own,** only its pure helpers (`gentle-wake-lib.js`, `node --test`): the HA
+  frontend is not in the test environment. To check what it renders, copy both `frontend/*.js` files to
+  `$TMPDIR` and import the card in Node with stand-ins: a `HTMLElement` class whose `attachShadow` returns
+  an object with `innerHTML` and `querySelectorAll()`, a `customElements` map, `globalThis.window`, and a
+  `hass` with `language`, `locale`, `config.time_zone`, `entities`, `states` and an async `callService`
+  returning `{response}`. Then call `setConfig`, set `hass`, and read `shadowRoot.innerHTML`. Its first real
+  run is in a browser, after *Reload resources*.
+- **Work happens on `develop`** since v0.1.0; `main` is what users install (RELEASE.md).
 
 ## Commands
 

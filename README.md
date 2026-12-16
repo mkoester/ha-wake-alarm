@@ -34,7 +34,9 @@ sleep sounds.
 
 ## Card
 
-The integration loads its card on every dashboard by itself; there is no resource to add. In a
+The integration loads its card on every dashboard by itself; there is no resource to add. A dashboard
+that was open during the install does not know the card yet and shows a configuration error: use
+*⋮ → Reload resources*, or reload the page. In a
 dashboard: *Add card → Gentle Wake*, then pick the clock. It shows the clock's alarms with their next
 ring, and lets you change the time, the days and the name, switch an alarm on or off, skip its next
 occurrence, add and delete alarms, and stop or snooze one that is ringing. Defaults, sounds, lead times

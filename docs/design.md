@@ -17,7 +17,17 @@ hard-coded player and one light. It worked but could not grow.
 - **Runtime state** goes in a `helpers.storage.Store`: skip count, last random sound, and whether a
   one-off alarm has been used up. Changing these must not reload the entry.
 
-## Entities
+## Clocks: name, targets, area (decided 2026-12-16)
+
+- A clock is a virtual device with a **name** (default "Wecker" in German, "Alarm" otherwise), an
+  **area**, and a **media player, a dimmable light, or both**. At least one of the two is required. There
+  can be any number of clocks per area; the area only filters the suggested players and lights and
+  places the device. Voice picks the first clock in the satellite's area.
+- A light-only clock fades the light and, at escalation, switches it to full and cold. It has no sleep
+  sounds, and its start time counts only the light lead.
+- The clock's **reconfigure** flow changes the name, area, player and light. It moves the device to the
+  new area. A change to the clock's data reloads the entry.
+
 
 Each alarm is a device under the clock, with entities: `switch` enabled, `time` alarm time, `sensor` next ring (timestamp),
 `number` skip count. Per clock: `sensor` next alarm (the earliest of its alarms), `binary_sensor`
@@ -102,8 +112,9 @@ phone and no speaker is out of scope.
 
 ## Services
 
-`wake_alarm.create` (clock, time, weekdays, label, … returns the alarm id), `set_enabled`, `skip`
-(n), `delete`, `snooze`, `stop`, `list` (`SupportsResponse.ONLY`). Voice and a later dashboard card use
+`wake_alarm.create` (clock, time, weekdays, label, … returns the alarm id; without weekdays the clock's
+default), `update` (time, weekdays, label, enabled), `skip` (n, 0 undoes), `delete`, `snooze`, `stop`, `list`
+(`SupportsResponse.ONLY`; with `clock` it also returns that clock's name and running state). Voice and a later dashboard card use
 these and nothing else.
 
 ## Voice: `voice.py`
@@ -159,4 +170,23 @@ and no area, the reply asks which one. Replies name days by calendar day ("heute
    from `sounds/metadata.json` and the rendered files. The files are assets of a separate `sounds-v1`
    release, so a code release never re-uploads them.
 6. Phone as backup ringer.
-7. Later: a phone-style alarm list card.
+7. The alarm card (decided 2026-12-16), below.
+
+## Card: `frontend/wake-alarm-card.js`
+
+A Lovelace card for one clock, for daily use. The defaults and the lead times stay in the integration's
+flows. Its config is `entry` (the clock's config entry id), picked in the visual editor with a config entry
+selector.
+
+- **Shown:** the clock's name and its next alarm, and a row per alarm with its time, label, weekdays (none
+  means once), an on/off switch and its next ring. While an alarm runs: its phase, and *Stop* and *Snooze*.
+- **Actions:** add an alarm (07:00, the clock's default weekdays), change the time, toggle a weekday, switch it
+  on or off, skip the next occurrence or undo the skips, delete it after a confirmation.
+- **Data:** `wake_alarm.list` with `clock`, which also returns the clock (name, ringing, phase). Changes go
+  through `wake_alarm.update`, `skip`, `create`, `delete`, `stop` and `snooze`, so the card needs no
+  entity ids. It reloads the list when a state of one of the integration's entities changes.
+- **Served by the integration:** a static path plus `frontend.add_extra_js_url`, so no manual resource.
+  Both only when `http` and `frontend` are loaded (`after_dependencies`), which keeps the tests free of
+  the frontend.
+- No build step and no Lit: plain custom elements, with the date and weekday formatting in a pure
+  module (`wake-alarm-lib.js`) tested with `node --test`.

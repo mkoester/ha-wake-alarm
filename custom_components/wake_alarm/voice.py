@@ -115,6 +115,8 @@ def handle(
     c = here
 
     if trigger_id == "sleep_on":
+        if not c.has_player:
+            return say(lang, "sleep_no_player")
         if c.sleep_sounds_on:
             return say(lang, "sleep_running")
         c.start_sleep_sounds()

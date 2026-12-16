@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
-from .const import DOMAIN
+from .const import CONF_AREA, DOMAIN
 from .coordinator import ClockCoordinator
 from .downloads import BundledSounds
 from .services import async_setup_services
@@ -27,6 +30,8 @@ type WakeAlarmConfigEntry = ConfigEntry[ClockCoordinator]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
+CARD_URL = f"/{DOMAIN}_frontend"
+
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
@@ -35,15 +40,38 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     hass.async_create_background_task(sounds.async_ensure(), f"{DOMAIN} bundled sounds")
     # Once for the integration, not per clock: sentence triggers are global.
     await async_setup_voice(hass)
+    await _async_register_card(hass)
     return True
+
+
+async def _async_register_card(hass: HomeAssistant) -> None:
+    """Serve the card and load it on every dashboard, so it needs no manual resource.
+
+    Only with a frontend (`after_dependencies`): the tests and headless setups have none.
+    """
+    if "frontend" not in hass.config.components:
+        return
+    from homeassistant.components.frontend import add_extra_js_url  # noqa: PLC0415
+    from homeassistant.components.http import StaticPathConfig  # noqa: PLC0415
+
+    version = (await async_get_integration(hass, DOMAIN)).version
+    # No cache headers: the card imports its helpers by a URL without the version.
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(Path(__file__).parent / "frontend"), cache_headers=False)]
+    )
+    add_extra_js_url(hass, f"{CARD_URL}/wake-alarm-card.js?v={version}")
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: WakeAlarmConfigEntry) -> bool:
     coordinator = await ClockCoordinator.create(hass, entry)
     # Registered here, before the alarms' devices that point at it with via_device_id.
-    clock = dr.async_get(hass).async_get_or_create(
+    dev_reg = dr.async_get(hass)
+    clock = dev_reg.async_get_or_create(
         config_entry_id=entry.entry_id, identifiers={(DOMAIN, entry.entry_id)}, name=entry.title
     )
+    if clock.area_id is None and (area := entry.data.get(CONF_AREA)):
+        # A new clock goes into its area; after that, the device's area is the user's to change.
+        clock = dev_reg.async_update_device(clock.id, area_id=area) or clock
     coordinator.clock_device_id = clock.id
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

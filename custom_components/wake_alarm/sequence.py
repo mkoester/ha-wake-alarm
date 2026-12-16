@@ -132,9 +132,11 @@ class AlarmPlan:
         return self.ring + self.escalation
 
 
-def start_time(ring: datetime, light_lead_min: int, sound_lead_min: int, has_light: bool) -> datetime:
-    """When the sequence starts: the longer lead, counting the light only if there is one."""
-    lead = max(sound_lead_min, light_lead_min if has_light else 0)
+def start_time(
+    ring: datetime, light_lead_min: int, sound_lead_min: int, has_light: bool, has_player: bool = True
+) -> datetime:
+    """When the sequence starts: the longer lead, counting only what the clock has."""
+    lead = max(sound_lead_min if has_player else 0, light_lead_min if has_light else 0)
     return ring - timedelta(minutes=lead)
 
 

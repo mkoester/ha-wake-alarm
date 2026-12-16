@@ -20,6 +20,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_LABEL,
     CONF_ALARM_SOUND,
     CONF_AUTO_OFF,
     CONF_COUNTRY,
@@ -152,6 +153,10 @@ class ClockCoordinator:
     def has_light(self) -> bool:
         return bool(self.entry.data.get(CONF_LIGHT))
 
+    @property
+    def has_player(self) -> bool:
+        return bool(self.entry.data.get(CONF_PLAYER))
+
     def _occurrence(self, alarm_id: str, now: datetime, skip: int) -> datetime | None:
         """The ring time `skip` occurrences after the pending one."""
         a = self.alarm(alarm_id)
@@ -186,7 +191,8 @@ class ClockCoordinator:
     def update_alarm(self, alarm_id: str, **changes: Any) -> None:
         """Change stored alarm settings; the entry's update listener refreshes us."""
         sub = self.entry.subentries[alarm_id]
-        self.hass.config_entries.async_update_subentry(self.entry, sub, data={**sub.data, **changes})
+        title = changes.get(CONF_LABEL) or sub.title  # the label is also the alarm device's name
+        self.hass.config_entries.async_update_subentry(self.entry, sub, data={**sub.data, **changes}, title=title)
 
     @callback
     def set_skip_count(self, alarm_id: str, count: int) -> None:
@@ -233,7 +239,7 @@ class ClockCoordinator:
         for aid in self._alarm_ids:
             if (ring := self._occurrence(aid, now, 0)) is not None:
                 a = self.alarm(aid)
-                self._pending[aid] = (ring, start_time(ring, a[CONF_LIGHT_LEAD], a[CONF_SOUND_LEAD], self.has_light))
+                self._pending[aid] = (ring, start_time(ring, a[CONF_LIGHT_LEAD], a[CONF_SOUND_LEAD], self.has_light, self.has_player))
         midnight = dt_util.start_of_local_day(now + timedelta(days=1))
         # A start already in the past (an alarm set inside its lead time) fires at once.
         fire_at = min([*(start for _, start in self._pending.values()), midnight])
@@ -310,7 +316,7 @@ class ClockCoordinator:
 
     @callback
     def start_sleep_sounds(self) -> None:
-        if self._sleep_runner is not None or self._alarm_runner is not None:
+        if self._sleep_runner is not None or self._alarm_runner is not None or not self.has_player:
             return
         o = {**SLEEP_DEFAULTS, **self.entry.options}
         plan = SleepPlan(
@@ -351,7 +357,7 @@ class ClockCoordinator:
 
     def _launch(self, media, step, name: str, finished: CALLBACK_TYPE, seek_needed: dict[str, float]) -> Runner:
         runner = Runner(
-            self.hass, self.entry.data[CONF_PLAYER], self.entry.data.get(CONF_LIGHT), media, step, seek_needed
+            self.hass, self.entry.data.get(CONF_PLAYER), self.entry.data.get(CONF_LIGHT), media, step, seek_needed
         )
         task = self.entry.async_create_background_task(
             self.hass, runner.run(), f"{DOMAIN} {self.entry.title} {name}"

@@ -29,14 +29,28 @@ ATTR_ALARM_ID = "alarm_id"
 
 _CLOCK = {probatio.Optional(ATTR_CLOCK): cv.string}
 
+ATTR_COUNT = "count"
+
 SCHEMAS = {
     "create": probatio.Schema(
         {
             **_CLOCK,
             probatio.Required(CONF_TIME): cv.time,
-            probatio.Optional(CONF_WEEKDAYS, default=[]): [probatio.In(WEEKDAYS)],
+            probatio.Optional(CONF_WEEKDAYS): [probatio.In(WEEKDAYS)],
             probatio.Optional(CONF_LABEL): cv.string,
         }
+    ),
+    "update": probatio.Schema(
+        {
+            probatio.Required(ATTR_ALARM_ID): cv.string,
+            probatio.Optional(CONF_TIME): cv.time,
+            probatio.Optional(CONF_WEEKDAYS): [probatio.In(WEEKDAYS)],
+            probatio.Optional(CONF_LABEL): cv.string,
+            probatio.Optional(CONF_ENABLED): cv.boolean,
+        }
+    ),
+    "skip": probatio.Schema(
+        {probatio.Required(ATTR_ALARM_ID): cv.string, probatio.Required(ATTR_COUNT): probatio.All(int, probatio.Range(0, 30))}
     ),
     "delete": probatio.Schema({probatio.Required(ATTR_ALARM_ID): cv.string}),
     "list": probatio.Schema(_CLOCK),
@@ -86,10 +100,25 @@ def describe(c: ClockCoordinator, alarm_id: str) -> dict[str, Any]:
     }
 
 
-def create_alarm(c: ClockCoordinator, at: str, weekdays: list[str], label: str | None) -> str:
-    """Add an alarm with the clock's defaults; returns its id."""
-    days = [d for d in WEEKDAYS if d in weekdays]
+def describe_clock(c: ClockCoordinator) -> dict[str, Any]:
+    run = c.alarm_run
+    nxt = c.next_clock_ring()
+    return {
+        "clock_id": c.entry.entry_id,
+        "name": c.entry.title,
+        "has_player": c.has_player,
+        "has_light": c.has_light,
+        "next_ring": nxt.isoformat() if nxt else None,
+        "ringing": c.ringing,
+        "phase": run.state.phase.value if run else None,
+        "ringing_alarm_id": run.alarm_id if run else None,
+    }
+
+
+def create_alarm(c: ClockCoordinator, at: str, weekdays: list[str] | None, label: str | None) -> str:
+    """Add an alarm with the clock's defaults; returns its id. No weekdays given: the default days."""
     defaults = {k: v for k, v in defaults_for(c.entry).items() if k in ALARM_DEFAULTS}
+    days = [d for d in WEEKDAYS if d in (defaults[CONF_WEEKDAYS] if weekdays is None else weekdays)]
     label = label or at[:5]
     sub = ConfigSubentry(
         subentry_type=SUBENTRY_ALARM,
@@ -105,8 +134,26 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def create(call: ServiceCall) -> ServiceResponse:
         c = _clock(hass, call)
         at = call.data[CONF_TIME].replace(microsecond=0).isoformat()
-        alarm_id = create_alarm(c, at, call.data[CONF_WEEKDAYS], call.data.get(CONF_LABEL))
+        alarm_id = create_alarm(c, at, call.data.get(CONF_WEEKDAYS), call.data.get(CONF_LABEL))
         return {ATTR_ALARM_ID: alarm_id}
+
+    async def update(call: ServiceCall) -> None:
+        alarm_id = call.data[ATTR_ALARM_ID]
+        changes: dict[str, Any] = {}
+        if CONF_TIME in call.data:
+            changes[CONF_TIME] = call.data[CONF_TIME].replace(microsecond=0).isoformat()
+        if CONF_WEEKDAYS in call.data:
+            changes[CONF_WEEKDAYS] = [d for d in WEEKDAYS if d in call.data[CONF_WEEKDAYS]]
+        if label := (call.data.get(CONF_LABEL) or "").strip():
+            changes[CONF_LABEL] = label
+        if CONF_ENABLED in call.data:
+            changes[CONF_ENABLED] = call.data[CONF_ENABLED]
+        if changes:
+            _find_alarm(hass, alarm_id).update_alarm(alarm_id, **changes)
+
+    async def skip(call: ServiceCall) -> None:
+        alarm_id = call.data[ATTR_ALARM_ID]
+        _find_alarm(hass, alarm_id).set_skip_count(alarm_id, call.data[ATTR_COUNT])
 
     async def delete(call: ServiceCall) -> None:
         c = _find_alarm(hass, call.data[ATTR_ALARM_ID])
@@ -115,7 +162,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def list_alarms(call: ServiceCall) -> ServiceResponse:
         clocks = [_clock(hass, call)] if ATTR_CLOCK in call.data else _clocks(hass)
         alarms = [describe(c, aid) for c in clocks for aid in c.alarm_ids]
-        return {"alarms": sorted(alarms, key=lambda a: a["next_ring"] or "~")}
+        response: dict[str, Any] = {"alarms": sorted(alarms, key=lambda a: a["next_ring"] or "~")}
+        if ATTR_CLOCK in call.data:
+            response["clock"] = describe_clock(clocks[0])
+        return response
 
     async def snooze(call: ServiceCall) -> ServiceResponse:
         return {"snoozed": _clock(hass, call).snooze()}
@@ -125,6 +175,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     reg = hass.services.async_register
     reg(DOMAIN, "create", create, SCHEMAS["create"], SupportsResponse.OPTIONAL)
+    reg(DOMAIN, "update", update, SCHEMAS["update"])
+    reg(DOMAIN, "skip", skip, SCHEMAS["skip"])
     reg(DOMAIN, "delete", delete, SCHEMAS["delete"])
     reg(DOMAIN, "list", list_alarms, SCHEMAS["list"], SupportsResponse.ONLY)
     reg(DOMAIN, "snooze", snooze, SCHEMAS["snooze"], SupportsResponse.OPTIONAL)

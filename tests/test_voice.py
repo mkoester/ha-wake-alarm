@@ -132,3 +132,21 @@ async def test_the_satellites_room_picks_the_clock(hass, bedroom):
     assert await say(hass, "wann klingelt mein wecker") == "Der nächste Wecker klingelt morgen um 5:45 Uhr."
     assert (await say(hass, "weck mich um 8 uhr")).startswith("Ich weiß nicht, welcher Wecker gemeint ist.")
     await hass.config_entries.async_unload(second.entry_id)
+
+
+async def test_sleep_sounds_on_a_clock_without_speaker(hass, bedroom):
+    flur = ar.async_get(hass).async_create("Flur")
+    other = MockConfigEntry(domain="test")
+    other.add_to_hass(hass)
+    sat = dr.async_get(hass).async_get_or_create(config_entry_id=other.entry_id, identifiers={("test", "flur_sat")})
+    dr.async_get(hass).async_update_device(sat.id, area_id=flur.id)
+    lamp = MockConfigEntry(
+        domain=DOMAIN, title="Flur", data={"area": flur.id, "light": "light.flur"},
+        options={**ALARM_DEFAULTS, **SLEEP_DEFAULTS},
+    )
+    lamp.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(lamp.entry_id)
+    await hass.async_block_till_done()
+
+    assert await say(hass, "schlafgeräusche an", sat.id) == "Dieser Wecker hat keinen Lautsprecher."
+    await hass.config_entries.async_unload(lamp.entry_id)

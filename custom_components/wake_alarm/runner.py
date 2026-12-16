@@ -38,7 +38,7 @@ class Runner:
     def __init__(
         self,
         hass: HomeAssistant,
-        player: str,
+        player: str | None,  # None: a light-only clock, every media command is a no-op
         light: str | None,
         media: Mapping[str, Mapping[str, Any] | None],
         step: StepFn,
@@ -85,12 +85,12 @@ class Runner:
 
     # --- devices ---------------------------------------------------------------------
 
-    def _attr(self, entity_id: str, name: str) -> Any:
-        state = self.hass.states.get(entity_id)
+    def _attr(self, entity_id: str | None, name: str) -> Any:
+        state = self.hass.states.get(entity_id) if entity_id else None
         return state.attributes.get(name) if state else None
 
     def _playing(self) -> bool:
-        state = self.hass.states.get(self.player)
+        state = self.hass.states.get(self.player) if self.player else None
         return state is not None and state.state in _PLAYING
 
     def _light_ok(self) -> bool:
@@ -144,10 +144,10 @@ class Runner:
                 await self._call("media_player", "media_stop", {})
 
     async def _call(self, domain: str, service: str, data: dict[str, Any], entity_id: str | None = None) -> None:
-        """A failing device must not end the alarm: log and carry on."""
+        """A failing device must not end the alarm: log and carry on. No target: nothing to do."""
+        if (target := entity_id or self.player) is None:
+            return
         try:
-            await self.hass.services.async_call(
-                domain, service, {"entity_id": entity_id or self.player, **data}, blocking=True
-            )
+            await self.hass.services.async_call(domain, service, {"entity_id": target, **data}, blocking=True)
         except (HomeAssistantError, ValueError) as err:
-            _LOGGER.warning("%s.%s on %s failed: %s", domain, service, entity_id or self.player, err)
+            _LOGGER.warning("%s.%s on %s failed: %s", domain, service, target, err)

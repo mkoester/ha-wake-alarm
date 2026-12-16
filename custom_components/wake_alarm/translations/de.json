@@ -3,19 +3,41 @@
     "step": {
       "user": {
         "title": "Wecker",
-        "description": "Ein Wecker pro Raum. Wähle den Raum, danach werden seine Geräte vorgeschlagen. Nutzung auf eigene Gefahr: Ein Wecker kann ausfallen (Neustarts, Geräte offline, Fehler). Wo es darauf ankommt, stell zusätzlich einen unabhängigen Wecker.",
+        "description": "Ein Wecker ist ein Gerät mit einem Mediaplayer, einer dimmbaren Leuchte oder beidem. Wähle seinen Raum, danach werden dessen Geräte vorgeschlagen. Nutzung auf eigene Gefahr: Ein Wecker kann ausfallen (Neustarts, Geräte offline, Fehler). Wo es darauf ankommt, stell zusätzlich einen unabhängigen Wecker.",
         "data": {
+          "name": "Name",
           "area": "Raum"
         }
       },
       "targets": {
         "title": "Geräte",
-        "description": "Passende Geräte in {area}: {players} Mediaplayer, {lights} dimmbare Leuchte(n). Gibt es keine, stehen alle zur Wahl.",
+        "description": "Passende Geräte in {area}: {players} Mediaplayer, {lights} dimmbare Leuchte(n). Gibt es keine, stehen alle zur Wahl. Wähle mindestens eins.",
         "data": {
           "player": "Mediaplayer",
-          "light": "Licht (optional)"
+          "light": "Licht"
         },
         "data_description": {
+          "player": "Spielt den Weckklang und den Alarm. Ohne Mediaplayer weckt der Wecker nur mit Licht.",
+          "light": "Dimmbar. Ohne Licht weckt der Wecker nur mit Klang."
+        }
+      },
+      "reconfigure": {
+        "title": "Wecker",
+        "description": "Name und Raum. Danach werden die Geräte des Raums vorgeschlagen.",
+        "data": {
+          "name": "Name",
+          "area": "Raum"
+        }
+      },
+      "reconfigure_targets": {
+        "title": "Geräte",
+        "description": "Passende Geräte in {area}: {players} Mediaplayer, {lights} dimmbare Leuchte(n). Gibt es keine, stehen alle zur Wahl. Wähle mindestens eins.",
+        "data": {
+          "player": "Mediaplayer",
+          "light": "Licht"
+        },
+        "data_description": {
+          "player": "Spielt den Weckklang und den Alarm. Ohne Mediaplayer weckt der Wecker nur mit Licht.",
           "light": "Dimmbar. Ohne Licht weckt der Wecker nur mit Klang."
         }
       },
@@ -34,7 +56,10 @@
       }
     },
     "abort": {
-      "already_configured": "Dieser Raum hat schon einen Wecker."
+      "reconfigure_successful": "Der Wecker wurde geändert."
+    },
+    "error": {
+      "no_target": "Wähle einen Mediaplayer, ein Licht oder beides."
     }
   },
   "options": {
@@ -301,11 +326,51 @@
         },
         "weekdays": {
           "name": "Tage",
-          "description": "Keiner: klingelt einmal."
+          "description": "Weggelassen: die Standardtage des Weckers. Keiner gewählt: klingelt einmal."
         },
         "label": {
           "name": "Name",
           "description": "Vorgabe: die Uhrzeit."
+        }
+      }
+    },
+    "update": {
+      "name": "Wecker ändern",
+      "description": "Ändert Uhrzeit, Tage, Name oder ob ein Wecker an ist.",
+      "fields": {
+        "alarm_id": {
+          "name": "Wecker",
+          "description": "Seine ID, aus der Aktion „Wecker auflisten“."
+        },
+        "time": {
+          "name": "Uhrzeit",
+          "description": "Wann er klingelt."
+        },
+        "weekdays": {
+          "name": "Tage",
+          "description": "Keiner: klingelt einmal."
+        },
+        "label": {
+          "name": "Name",
+          "description": "Der Name des Weckers."
+        },
+        "enabled": {
+          "name": "An",
+          "description": "Ob er klingelt."
+        }
+      }
+    },
+    "skip": {
+      "name": "Wecker überspringen",
+      "description": "Legt fest, wie viele der nächsten Termine eines Weckers übersprungen werden.",
+      "fields": {
+        "alarm_id": {
+          "name": "Wecker",
+          "description": "Seine ID, aus der Aktion „Wecker auflisten“."
+        },
+        "count": {
+          "name": "Anzahl",
+          "description": "0 hebt das Überspringen auf."
         }
       }
     },

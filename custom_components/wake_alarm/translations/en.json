@@ -3,19 +3,41 @@
     "step": {
       "user": {
         "title": "Alarm clock",
-        "description": "One alarm clock per room. Pick the room; its devices are suggested next. Use at your own risk: an alarm can fail to ring (restarts, offline devices, bugs). Keep an independent alarm where waking up matters.",
+        "description": "An alarm clock is a device with a media player, a dimmable light, or both. Pick its room; the room's devices are suggested next. Use at your own risk: an alarm can fail to ring (restarts, offline devices, bugs). Keep an independent alarm where waking up matters.",
         "data": {
+          "name": "Name",
           "area": "Room"
         }
       },
       "targets": {
         "title": "Devices",
-        "description": "Suitable devices in {area}: {players} media player(s), {lights} dimmable light(s). If there are none, every one is listed.",
+        "description": "Suitable devices in {area}: {players} media player(s), {lights} dimmable light(s). If there are none, every one is listed. Pick at least one.",
         "data": {
           "player": "Media player",
-          "light": "Light (optional)"
+          "light": "Light"
         },
         "data_description": {
+          "player": "Plays the wake-up sound and the alarm. Without one, the alarm is light-only.",
+          "light": "Dimmable. Without one, the alarm runs sound-only."
+        }
+      },
+      "reconfigure": {
+        "title": "Alarm clock",
+        "description": "Name and room. The room's devices are suggested next.",
+        "data": {
+          "name": "Name",
+          "area": "Room"
+        }
+      },
+      "reconfigure_targets": {
+        "title": "Devices",
+        "description": "Suitable devices in {area}: {players} media player(s), {lights} dimmable light(s). If there are none, every one is listed. Pick at least one.",
+        "data": {
+          "player": "Media player",
+          "light": "Light"
+        },
+        "data_description": {
+          "player": "Plays the wake-up sound and the alarm. Without one, the alarm is light-only.",
           "light": "Dimmable. Without one, the alarm runs sound-only."
         }
       },
@@ -34,7 +56,10 @@
       }
     },
     "abort": {
-      "already_configured": "This room already has an alarm clock."
+      "reconfigure_successful": "The alarm clock was changed."
+    },
+    "error": {
+      "no_target": "Pick a media player, a light, or both."
     }
   },
   "options": {
@@ -301,11 +326,51 @@
         },
         "weekdays": {
           "name": "Days",
-          "description": "None: rings once."
+          "description": "Left out: the clock's default days. None selected: rings once."
         },
         "label": {
           "name": "Name",
           "description": "Default: the time."
+        }
+      }
+    },
+    "update": {
+      "name": "Change alarm",
+      "description": "Changes an alarm's time, days, name or whether it is on.",
+      "fields": {
+        "alarm_id": {
+          "name": "Alarm",
+          "description": "Its id, from the list action."
+        },
+        "time": {
+          "name": "Time",
+          "description": "When it rings."
+        },
+        "weekdays": {
+          "name": "Days",
+          "description": "None: rings once."
+        },
+        "label": {
+          "name": "Name",
+          "description": "The alarm's name."
+        },
+        "enabled": {
+          "name": "On",
+          "description": "Whether it rings."
+        }
+      }
+    },
+    "skip": {
+      "name": "Skip alarms",
+      "description": "Sets how many of an alarm's next occurrences are skipped.",
+      "fields": {
+        "alarm_id": {
+          "name": "Alarm",
+          "description": "Its id, from the list action."
+        },
+        "count": {
+          "name": "Count",
+          "description": "0 undoes the skips."
         }
       }
     },

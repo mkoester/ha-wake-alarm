@@ -16,7 +16,8 @@ from .entity import AlarmEntity, ClockEntity, add_alarm_entities
 async def async_setup_entry(
     hass: HomeAssistant, entry: WakeAlarmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
-    async_add_entities([SleepSounds(entry.runtime_data, "sleep_sounds")])
+    if entry.runtime_data.has_player:  # sleep sounds need something to play them
+        async_add_entities([SleepSounds(entry.runtime_data, "sleep_sounds")])
     add_alarm_entities(entry, async_add_entities, lambda c, aid: [AlarmEnabledSwitch(c, aid, "enabled")])
 
 

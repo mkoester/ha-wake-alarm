@@ -7,7 +7,7 @@ from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from homeassistant.config_entries import SOURCE_USER, ConfigSubentryData
+from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER, ConfigSubentryData
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
@@ -56,26 +56,54 @@ async def test_clock_flow_suggests_room_devices(hass: HomeAssistant, berlin):
     add("light", "bed_plug", bedroom, {"supported_color_modes": ["onoff"]})
 
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"area": bedroom.id})
+    assert _schema_field(result, "name") is not None
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"name": "Alarm", "area": bedroom.id})
     assert result["step_id"] == "targets"
     assert _schema_field(result, "player").config["include_entities"] == [speaker]
     assert _schema_field(result, "light").config["include_entities"] == [lamp]
 
+    # Neither a player nor a light: refused on the form.
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["errors"] == {"base": "no_target"}
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"player": speaker, "light": lamp})
     assert result["step_id"] == "holidays"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"country": "DE"})
     assert result["step_id"] == "subdivision"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"subdivision": "BE"})
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == "Bedroom"
+    assert result["title"] == "Alarm"
     assert result["data"] == {
         "area": bedroom.id, "player": speaker, "light": lamp, "country": "DE", "subdivision": "BE"
     }
 
-    # A second clock for the same room is refused.
+    # The clock's device is placed in its room.
+    clock = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, result["result"].entry_id), result["result"].entry_id)
+    assert clock.area_id == bedroom.id
+
+    # A second clock for the same room, light-only.
     again = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    again = await hass.config_entries.flow.async_configure(again["flow_id"], {"area": bedroom.id})
-    assert again["type"] is FlowResultType.ABORT
+    again = await hass.config_entries.flow.async_configure(again["flow_id"], {"name": "Lamp", "area": bedroom.id})
+    again = await hass.config_entries.flow.async_configure(again["flow_id"], {"light": lamp})
+    again = await hass.config_entries.flow.async_configure(again["flow_id"], {})
+    assert again["type"] is FlowResultType.CREATE_ENTRY
+    assert again["data"] == {"area": bedroom.id, "light": lamp}
+
+    # Reconfigure: rename, move to the kitchen, swap the light for the kitchen speaker.
+    entry = again["result"]
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
+    )
+    flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"name": "Kitchen alarm", "area": kitchen.id})
+    assert flow["step_id"] == "reconfigure_targets"
+    kitchen_speaker = "media_player.kitchen_speaker"
+    assert _schema_field(flow, "player").config["include_entities"] == [kitchen_speaker]
+    flow = await hass.config_entries.flow.async_configure(flow["flow_id"], {"player": kitchen_speaker})
+    assert flow["type"] is FlowResultType.ABORT and flow["reason"] == "reconfigure_successful"
+    await hass.async_block_till_done()
+    assert entry.title == "Kitchen alarm"
+    assert entry.data == {"area": kitchen.id, "player": kitchen_speaker}
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id)
+    assert (device.name, device.area_id) == ("Kitchen alarm", kitchen.id)
 
 
 def _alarm(title="Work", **data) -> ConfigSubentryData:

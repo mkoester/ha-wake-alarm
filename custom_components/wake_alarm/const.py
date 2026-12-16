@@ -5,7 +5,8 @@ from __future__ import annotations
 DOMAIN = "wake_alarm"
 SUBENTRY_ALARM = "alarm"
 
-# Clock (config entry data)
+# Clock (config entry data; its name is the entry title)
+CONF_NAME = "name"
 CONF_AREA = "area"
 CONF_PLAYER = "player"
 CONF_LIGHT = "light"

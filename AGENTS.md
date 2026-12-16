@@ -49,6 +49,7 @@ private repos. Notes on how it is deployed at home belong in that homelab's own 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install -r requirements-test.txt
 .venv/bin/python -m pytest -q
+node --test 'tests/js/*.test.mjs'   # the card's helpers; a bare directory argument fails on Node 24
 ```
 
 ## Releases

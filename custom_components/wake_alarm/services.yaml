@@ -18,6 +18,42 @@ create:
     label:
       selector:
         text:
+update:
+  fields:
+    alarm_id:
+      required: true
+      selector:
+        text:
+    time:
+      example: "06:30:00"
+      selector:
+        time:
+    weekdays:
+      selector:
+        select:
+          multiple: true
+          translation_key: weekdays
+          options: [mon, tue, wed, thu, fri, sat, sun]
+    label:
+      selector:
+        text:
+    enabled:
+      selector:
+        boolean:
+skip:
+  fields:
+    alarm_id:
+      required: true
+      selector:
+        text:
+    count:
+      required: true
+      example: 1
+      selector:
+        number:
+          min: 0
+          max: 30
+          mode: box
 delete:
   fields:
     alarm_id:

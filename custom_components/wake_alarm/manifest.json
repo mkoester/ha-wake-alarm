@@ -1,6 +1,10 @@
 {
   "domain": "wake_alarm",
   "name": "Wake Alarm",
+  "after_dependencies": [
+    "frontend",
+    "http"
+  ],
   "codeowners": [],
   "config_flow": true,
   "dependencies": [

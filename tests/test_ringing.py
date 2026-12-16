@@ -65,8 +65,10 @@ def _alarm(title="Work", **data) -> ConfigSubentryData:
     )
 
 
-async def _setup(hass, *alarms, light=LIGHT, options=None):
-    data = {"area": "bedroom", "player": PLAYER}
+async def _setup(hass, *alarms, light=LIGHT, player=PLAYER, options=None):
+    data = {"area": "bedroom"}
+    if player:
+        data["player"] = player
     if light:
         data["light"] = light
     entry = MockConfigEntry(
@@ -194,7 +196,7 @@ async def test_create_inside_lead_starts_once_and_one_off_disables(
     freezer.move_to(at(15, 6, 45))
     entry = await _setup(hass)
     resp = await hass.services.async_call(
-        DOMAIN, "create", {"time": "07:00:00"}, blocking=True, return_response=True
+        DOMAIN, "create", {"time": "07:00:00", "weekdays": []}, blocking=True, return_response=True
     )
     await settle(hass)
     alarm_id = resp["alarm_id"]
@@ -289,4 +291,58 @@ async def test_bundled_sounds_fill_empty_fields(hass: HomeAssistant, calls, free
     await tick(hass, freezer, at(15, 7, 10))
     assert calls["play"][-1].data["media_content_id"] == "media-source://media_source/local/wake_alarm/bell.mp3"
     assert entry.runtime_data._state["last_nature_sound"] == "rain.mp3"
+    await _teardown(hass, entry)
+
+
+async def test_light_only_clock_fades_from_the_light_lead_and_has_no_sleep_sounds(hass: HomeAssistant, calls, freezer):
+    freezer.move_to(at(14, 21))
+    entry = await _setup(hass, _alarm(), player=None)
+    assert hass.states.get("switch.bedroom_sleep_sounds") is None
+
+    await tick(hass, freezer, at(15, 6, 30))  # the light lead, 30 min
+    assert ringing(hass).state == "on"
+    assert calls["light"][-1].data["brightness"] == 1
+    await tick(hass, freezer, at(15, 7, 10))  # escalation: full and cold, but nothing to play on
+    assert ringing(hass).attributes["phase"] == "alarm"
+    assert calls["light"][-1].data == {"entity_id": LIGHT, "brightness": 255, "transition": 0, "color_temp_kelvin": 5000}
+    assert (calls["play"], calls["volume"], calls["stop"]) == ([], [], [])
+    await _teardown(hass, entry)
+
+
+async def test_services_for_the_card(hass: HomeAssistant, calls, freezer):
+    freezer.move_to(at(14, 21))  # Monday evening
+    entry = await _setup(hass)
+
+    # Without weekdays, a new alarm takes the clock's default days (Mon–Fri).
+    resp = await hass.services.async_call(DOMAIN, "create", {"time": "06:15:00"}, blocking=True, return_response=True)
+    await settle(hass)
+    aid = resp["alarm_id"]
+    assert entry.subentries[aid].data["weekdays"] == ["mon", "tue", "wed", "thu", "fri"]
+
+    await hass.services.async_call(
+        DOMAIN, "update",
+        {"alarm_id": aid, "time": "06:40:00", "weekdays": ["sun", "wed"], "label": "Gym", "enabled": True},
+        blocking=True,
+    )
+    await settle(hass)
+    sub = entry.subentries[aid]
+    assert (sub.title, sub.data["label"], sub.data["time"], sub.data["weekdays"]) == ("Gym", "Gym", "06:40:00", ["wed", "sun"])
+
+    await hass.services.async_call(DOMAIN, "skip", {"alarm_id": aid, "count": 1}, blocking=True)
+    await settle(hass)
+    listed = await hass.services.async_call(
+        DOMAIN, "list", {"clock": entry.entry_id}, blocking=True, return_response=True
+    )
+    (alarm,) = listed["alarms"]
+    assert alarm["skip_count"] == 1
+    assert alarm["next_ring"] == at(20, 6, 40).isoformat()  # Wednesday skipped: Sunday
+    assert listed["clock"] == {
+        "clock_id": entry.entry_id, "name": "Bedroom", "has_player": True, "has_light": True,
+        "next_ring": at(20, 6, 40).isoformat(), "ringing": False, "phase": None, "ringing_alarm_id": None,
+    }
+
+    await hass.services.async_call(DOMAIN, "skip", {"alarm_id": aid, "count": 0}, blocking=True)
+    await settle(hass)
+    listed = await hass.services.async_call(DOMAIN, "list", {"clock": "Bedroom"}, blocking=True, return_response=True)
+    assert listed["alarms"][0]["next_ring"] == at(16, 6, 40).isoformat()
     await _teardown(hass, entry)

@@ -1,0 +1,254 @@
+// Wake Alarm card: one clock's alarms, for daily use. Design: docs/design.md § Card.
+// Served by the integration (static path + extra JS URL), so it needs no manual resource.
+// Plain custom elements, no Lit and no build step. Data comes from wake_alarm.list, changes go
+// through the integration's actions, so the card needs no entity ids.
+
+import { WEEKDAYS, describeDays, describeRing, esc, hhmm, texts, toggleDay } from "./wake-alarm-lib.js";
+
+const DOMAIN = "wake_alarm";
+
+const STYLE = `
+  ha-card { padding: 16px; }
+  .header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .name { font-size: 1.3em; font-weight: 500; }
+  .next, .sub { color: var(--secondary-text-color); font-size: 0.9em; }
+  .running { margin: 12px 0; padding: 12px; border-radius: 12px; background: var(--warning-color, #ffa600);
+    color: var(--text-primary-color, #fff); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .running .phase { flex: 1; font-weight: 500; }
+  .alarm { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center;
+    padding: 12px 0; border-top: 1px solid var(--divider-color); }
+  .alarm.off .time, .alarm.off .label { opacity: 0.5; }
+  .time { font-size: 1.8em; font-family: inherit; background: none; border: none; color: var(--primary-text-color);
+    padding: 0; width: 5.2em; }
+  .label { font: inherit; background: none; border: none; border-bottom: 1px solid transparent; padding: 0;
+    color: var(--primary-text-color); width: 100%; }
+  .label:focus { outline: none; border-bottom-color: var(--primary-color); }
+  .days { grid-column: 1 / 3; display: flex; gap: 4px; flex-wrap: wrap; }
+  .day { min-width: 2.4em; padding: 4px 6px; border-radius: 16px; border: 1px solid var(--divider-color);
+    background: none; color: var(--secondary-text-color); font: inherit; font-size: 0.85em; cursor: pointer; }
+  .day.on { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
+  .actions { grid-column: 1 / 4; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .actions .sub { flex: 1; }
+  button.text { background: none; border: none; color: var(--primary-color); font: inherit; font-size: 0.9em;
+    cursor: pointer; padding: 4px 6px; border-radius: 6px; }
+  button.text.danger { color: var(--error-color, #db4437); }
+  button.solid { background: var(--card-background-color, #fff); color: var(--primary-text-color); border: none;
+    border-radius: 18px; padding: 8px 14px; font: inherit; font-weight: 500; cursor: pointer; }
+  .add { width: 100%; margin-top: 8px; padding: 10px; border: 1px dashed var(--divider-color); border-radius: 12px;
+    background: none; color: var(--primary-color); font: inherit; cursor: pointer; }
+  .error { color: var(--error-color, #db4437); }
+`;
+
+class WakeAlarmCard extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._data = null;
+    this._error = null;
+    this._signature = null;
+  }
+
+  static getConfigForm() {
+    return {
+      schema: [{ name: "entry", required: true, selector: { config_entry: { integration: DOMAIN } } }],
+      computeLabel: (schema) => (schema.name === "entry" ? "Wake Alarm" : undefined),
+    };
+  }
+
+  static async getStubConfig(hass) {
+    try {
+      const entries = await hass.callWS({ type: "config_entries/get", domain: DOMAIN });
+      return { entry: entries[0]?.entry_id ?? "" };
+    } catch {
+      return { entry: "" };
+    }
+  }
+
+  setConfig(config) {
+    this._config = { ...config };
+    this._data = null;
+    this._signature = null;
+    if (this._hass) this.hass = this._hass;
+    else this._render();
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    // Reload when any of the integration's entities changes: alarms toggled, retimed, ringing.
+    const signature = Object.keys(hass.entities || {})
+      .filter((id) => hass.entities[id].platform === DOMAIN)
+      .map((id) => `${id}=${hass.states[id]?.last_updated}`)
+      .join("|");
+    if (signature !== this._signature) {
+      this._signature = signature;
+      this._load();
+    }
+  }
+
+  connectedCallback() {
+    // Relative days ("today", "tomorrow") move on at midnight.
+    this._timer = setInterval(() => this._render(), 60000);
+  }
+
+  disconnectedCallback() {
+    clearInterval(this._timer);
+  }
+
+  getCardSize() {
+    return 2 + 2 * (this._data?.alarms.length ?? 1);
+  }
+
+  get _t() {
+    return texts(this._hass?.locale?.language || this._hass?.language);
+  }
+
+  async _call(service, data, withResponse = false) {
+    try {
+      const result = await this._hass.callService(DOMAIN, service, data, undefined, true, withResponse);
+      this._error = null;
+      return result?.response;
+    } catch (err) {
+      this._error = err?.message || String(err);
+      this._render();
+      return undefined;
+    }
+  }
+
+  async _load() {
+    if (!this._config?.entry || !this._hass) {
+      this._render();
+      return;
+    }
+    const response = await this._call("list", { clock: this._config.entry }, true);
+    if (response) this._data = response;
+    this._render();
+  }
+
+  async _act(service, data) {
+    await this._call(service, data);
+    await this._load();
+  }
+
+  _render() {
+    // Re-rendering replaces the inputs: wait while one of them is being edited.
+    const active = this.shadowRoot.activeElement;
+    if (active && active.tagName === "INPUT") {
+      this._renderPending = true;
+      return;
+    }
+    this._renderPending = false;
+    const t = this._t;
+    let body;
+    if (!this._config?.entry) body = `<div class="sub">${esc(t.pick)}</div>`;
+    else if (!this._data) body = this._error ? `<div class="error">${esc(this._error)}</div>` : "";
+    else body = this._renderClock(t);
+    this.shadowRoot.innerHTML = `<style>${STYLE}</style><ha-card>${body}</ha-card>`;
+    this._bind();
+  }
+
+  _renderClock(t) {
+    const { clock, alarms } = this._data;
+    const tz = this._hass.config?.time_zone;
+    const now = new Date();
+    const next = clock.next_ring ? `${t.next}: ${describeRing(clock.next_ring, now, tz, t)}` : t.none;
+    const running = clock.ringing
+      ? `<div class="running">
+           <span class="phase">${esc(t.phases[clock.phase] || clock.phase)}</span>
+           <button class="solid" data-act="snooze">${esc(t.snooze)}</button>
+           <button class="solid" data-act="stop">${esc(t.stop)}</button>
+         </div>`
+      : "";
+    const rows = alarms.map((a) => this._renderAlarm(a, t, now, tz)).join("");
+    const error = this._error ? `<div class="error">${esc(this._error)}</div>` : "";
+    return `
+      <div class="header"><span class="name">${esc(clock.name)}</span><span class="next">${esc(next)}</span></div>
+      ${running}${error}${rows}
+      <button class="add" data-act="add">+ ${esc(t.add)}</button>`;
+  }
+
+  _renderAlarm(a, t, now, tz) {
+    const id = esc(a.alarm_id);
+    const days = WEEKDAYS.map(
+      (d, i) =>
+        `<button class="day ${a.weekdays.includes(d) ? "on" : ""}" data-act="day" data-id="${id}" data-day="${d}">${esc(t.days[i])}</button>`,
+    ).join("");
+    let status = a.enabled && a.next_ring ? describeRing(a.next_ring, now, tz, t) : t.off;
+    status = `${describeDays(a.weekdays, t)} · ${status}`;
+    if (a.skip_count) status += ` · ${t.skipped(a.skip_count)}`;
+    const skip = a.skip_count
+      ? `<button class="text" data-act="unskip" data-id="${id}">${esc(t.unskip)}</button>`
+      : a.enabled
+        ? `<button class="text" data-act="skip" data-id="${id}">${esc(t.skipNext)}</button>`
+        : "";
+    return `
+      <div class="alarm ${a.enabled ? "" : "off"}">
+        <input class="time" type="time" value="${esc(hhmm(a.time))}" data-act="time" data-id="${id}">
+        <input class="label" value="${esc(a.label)}" data-act="label" data-id="${id}" aria-label="Name">
+        <ha-switch data-act="enabled" data-id="${id}" ${a.enabled ? "checked" : ""}></ha-switch>
+        <div class="days">${days}</div>
+        <div class="actions">
+          <span class="sub">${esc(status)}</span>
+          ${skip}
+          <button class="text danger" data-act="delete" data-id="${id}">${esc(t.remove)}</button>
+        </div>
+      </div>`;
+  }
+
+  _alarm(id) {
+    return this._data?.alarms.find((a) => a.alarm_id === id);
+  }
+
+  _bind() {
+    const root = this.shadowRoot;
+    const clock = { clock: this._config?.entry };
+    root.querySelectorAll("ha-switch").forEach((el) => {
+      el.checked = el.hasAttribute("checked");
+      el.addEventListener("change", () => this._act("update", { alarm_id: el.dataset.id, enabled: el.checked }));
+    });
+    root.querySelectorAll("input").forEach((el) => {
+      el.addEventListener("change", () => {
+        const id = el.dataset.id;
+        if (el.dataset.act === "time" && el.value) this._act("update", { alarm_id: id, time: `${el.value}:00` });
+        if (el.dataset.act === "label" && el.value.trim()) this._act("update", { alarm_id: id, label: el.value.trim() });
+      });
+      el.addEventListener("keydown", (ev) => ev.key === "Enter" && el.blur());
+      el.addEventListener("blur", () => this._renderPending && setTimeout(() => this._render()));
+    });
+    root.querySelectorAll("button").forEach((el) => {
+      el.addEventListener("click", () => {
+        const id = el.dataset.id;
+        const a = this._alarm(id);
+        switch (el.dataset.act) {
+          case "add":
+            return this._act("create", { ...clock, time: "07:00:00" });
+          case "stop":
+          case "snooze":
+            return this._act(el.dataset.act, clock);
+          case "day":
+            return this._act("update", { alarm_id: id, weekdays: toggleDay(a.weekdays, el.dataset.day) });
+          case "skip":
+            return this._act("skip", { alarm_id: id, count: a.skip_count + 1 });
+          case "unskip":
+            return this._act("skip", { alarm_id: id, count: 0 });
+          case "delete":
+            // eslint-disable-next-line no-alert
+            if (window.confirm(this._t.confirmRemove(a.label))) return this._act("delete", { alarm_id: id });
+            return undefined;
+          default:
+            return undefined;
+        }
+      });
+    });
+  }
+}
+
+if (!customElements.get("wake-alarm-card")) {
+  customElements.define("wake-alarm-card", WakeAlarmCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({
+    type: "wake-alarm-card",
+    name: "Wake Alarm",
+    description: "One alarm clock's alarms: times, days, on/off, skip, stop and snooze.",
+    documentationURL: "https://github.com/mkoester/ha-wake-alarm",
+  });
+}

@@ -10,8 +10,9 @@ ramps up during the minutes before the alarm time, then a real alarm rings until
 > authors accept no responsibility for missed alarms or anything that follows from them (see the
 > [licence](LICENSE)). Where waking up matters, keep an independent alarm as a backup.
 
-- one alarm clock per room, with a media player and an optional dimmable light, suggested from the room's devices
-- any number of alarms per clock, each with its own weekdays, sound, lead times, volumes and snooze
+- alarm clocks as devices, each with a media player, a dimmable light or both, suggested from its room's devices
+- any number of alarms per clock, each with its own weekdays, sound, lead times, volumes, light levels and snooze
+- a dashboard card for daily use: times, days, on/off, skip, stop and snooze
 - skip public holidays, skip the next *n* occurrences
 - your own sounds from the media browser, or the bundled ones
 - falling-asleep sounds that fade out
@@ -23,9 +24,18 @@ In HACS: *⋮ → Custom repositories*, add this repository as an *Integration*,
 and restart Home Assistant. Without HACS: copy `custom_components/wake_alarm` into your
 `config/custom_components/` and restart.
 
-Then *Settings → Devices & services → Add integration → Wake Alarm*: pick a room, its media player and
-optionally a dimmable light. Add alarms from the clock's entry (*Add alarm*); its options hold the
-defaults for new alarms and the sleep sounds.
+Then *Settings → Devices & services → Add integration → Wake Alarm*: give the clock a name, pick its
+room, then a media player, a dimmable light or both. *Reconfigure* changes these later. Add alarms from
+the clock's entry (*Add alarm*) or the card; the clock's options hold the defaults for new alarms and the
+sleep sounds.
+
+## Card
+
+The integration loads its card on every dashboard by itself; there is no resource to add. In a
+dashboard: *Add card → Wake Alarm*, then pick the clock. It shows the clock's alarms with their next
+ring, and lets you change the time, the days and the name, switch an alarm on or off, skip its next
+occurrence, add and delete alarms, and stop or snooze one that is ringing. Defaults, sounds, lead times
+and volumes stay in the integration's settings.
 
 ## Sounds
 

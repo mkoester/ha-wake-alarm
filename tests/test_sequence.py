@@ -34,6 +34,8 @@ def kinds(cmds):
 def test_start_time_counts_the_light_only_if_there_is_one():
     assert start_time(RING, 30, 10, has_light=True) == at(6, 30)
     assert start_time(RING, 30, 10, has_light=False) == at(6, 50)
+    # A light-only clock: the sound lead does not count.
+    assert start_time(RING, 10, 30, has_light=True, has_player=False) == at(6, 50)
 
 
 def test_light_start_setting_and_its_default_for_older_alarms():

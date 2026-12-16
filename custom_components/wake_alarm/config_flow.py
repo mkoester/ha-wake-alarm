@@ -46,6 +46,7 @@ from .const import (
     CONF_ENABLED,
     CONF_ESCALATION,
     CONF_LABEL,
+    CONF_NAME,
     CONF_LIGHT,
     CONF_LIGHT_LEAD,
     CONF_LIGHT_END,
@@ -207,6 +208,47 @@ def defaults_for(entry: ConfigEntry) -> dict[str, Any]:
 # --- flows -----------------------------------------------------------------------
 
 
+def default_name(language: str) -> str:
+    return "Wecker" if language.split("-")[0] == "de" else "Alarm"
+
+
+def _name_area_schema(name: str, area: str | None) -> probatio.Schema:
+    return probatio.Schema(
+        {
+            probatio.Required(CONF_NAME, default=name): TextSelector(),
+            probatio.Required(CONF_AREA, description={"suggested_value": area}): AreaSelector(),
+        }
+    )
+
+
+def _targets_form(hass: HomeAssistant, area_id: str, current: Mapping[str, Any]) -> tuple[probatio.Schema, dict[str, str]]:
+    """Player and light, both optional, suggested from the area; `current` pre-fills them."""
+    players, lights = suggest(_candidates(hass), area_id)
+
+    def suggested(key: str, found: list[str]) -> str | None:
+        return current.get(key) or (found[0] if len(found) == 1 else None)
+
+    schema = probatio.Schema(
+        {
+            probatio.Optional(CONF_PLAYER, description={"suggested_value": suggested(CONF_PLAYER, players)}): (
+                _entity_selector("media_player", players)
+            ),
+            probatio.Optional(CONF_LIGHT, description={"suggested_value": suggested(CONF_LIGHT, lights)}): (
+                _entity_selector("light", lights)
+            ),
+        }
+    )
+    area = ar.async_get(hass).async_get_area(area_id)
+    placeholders = {"area": area.name if area else area_id, "players": str(len(players)), "lights": str(len(lights))}
+    return schema, placeholders
+
+
+def _targets(user_input: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, str]]:
+    """The chosen targets and the form errors: at least one of player and light."""
+    chosen = {k: v for k in (CONF_PLAYER, CONF_LIGHT) if (v := user_input.get(k))}
+    return chosen, ({} if chosen else {"base": "no_target"})
+
+
 class WakeAlarmConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
@@ -216,36 +258,50 @@ class WakeAlarmConfigFlow(ConfigFlow, domain=DOMAIN):
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is not None:
-            area_id = user_input[CONF_AREA]
-            await self.async_set_unique_id(area_id)
-            self._abort_if_unique_id_configured()
-            area = ar.async_get(self.hass).async_get_area(area_id)
-            self._title = area.name if area else area_id
-            self._data = {CONF_AREA: area_id}
+            self._title = user_input[CONF_NAME].strip() or default_name(self.hass.config.language)
+            self._data = {CONF_AREA: user_input[CONF_AREA]}
             return await self.async_step_targets()
         return self.async_show_form(
-            step_id="user", data_schema=probatio.Schema({probatio.Required(CONF_AREA): AreaSelector()})
+            step_id="user", data_schema=_name_area_schema(default_name(self.hass.config.language), None)
         )
 
     async def async_step_targets(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
         if user_input is not None:
-            self._data |= user_input
-            return await self.async_step_holidays()
-        players, lights = suggest(_candidates(self.hass), self._data[CONF_AREA])
-        schema = probatio.Schema(
-            {
-                probatio.Required(
-                    CONF_PLAYER, description={"suggested_value": players[0] if len(players) == 1 else None}
-                ): _entity_selector("media_player", players),
-                probatio.Optional(
-                    CONF_LIGHT, description={"suggested_value": lights[0] if len(lights) == 1 else None}
-                ): _entity_selector("light", lights),
-            }
-        )
+            chosen, errors = _targets(user_input)
+            if not errors:
+                self._data |= chosen
+                return await self.async_step_holidays()
+        schema, placeholders = _targets_form(self.hass, self._data[CONF_AREA], user_input or {})
         return self.async_show_form(
-            step_id="targets",
-            data_schema=schema,
-            description_placeholders={"area": self._title, "players": str(len(players)), "lights": str(len(lights))},
+            step_id="targets", data_schema=schema, errors=errors, description_placeholders=placeholders
+        )
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Name and area, then the targets: the area decides which targets are suggested."""
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            self._title = user_input[CONF_NAME].strip() or entry.title
+            self._data = {**entry.data, CONF_AREA: user_input[CONF_AREA]}
+            return await self.async_step_reconfigure_targets()
+        return self.async_show_form(
+            step_id="reconfigure", data_schema=_name_area_schema(entry.title, entry.data.get(CONF_AREA))
+        )
+
+    async def async_step_reconfigure_targets(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            chosen, errors = _targets(user_input)
+            if not errors:
+                data = {k: v for k, v in self._data.items() if k not in (CONF_PLAYER, CONF_LIGHT)} | chosen
+                dev_reg = dr.async_get(self.hass)
+                if device := dev_reg.async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id):
+                    dev_reg.async_update_device(device.id, area_id=data[CONF_AREA], name=self._title)
+                return self.async_update_reload_and_abort(entry, title=self._title, data=data)
+        schema, placeholders = _targets_form(self.hass, self._data[CONF_AREA], user_input or self._data)
+        return self.async_show_form(
+            step_id="reconfigure_targets", data_schema=schema, errors=errors, description_placeholders=placeholders
         )
 
     async def async_step_holidays(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

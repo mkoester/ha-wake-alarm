@@ -14,7 +14,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from .sequence import Command, Event, Play, SetLight, SetVolume, StopMedia, seek_position
+from .sequence import Command, Event, LightOff, Play, SetLight, SetVolume, StopMedia, seek_position
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -120,6 +120,8 @@ class Runner:
                 if set(self._attr(self.light, "supported_color_modes") or ()) - _NO_COLOR_TEMP:
                     data["color_temp_kelvin"] = kelvin
                 await self._call("light", "turn_on", data, self.light)
+            case LightOff():
+                await self._call("light", "turn_off", {}, self.light)
             case SetVolume(level=level):
                 await self._call("media_player", "volume_set", {"volume_level": level})
             case Play(kind=kind):

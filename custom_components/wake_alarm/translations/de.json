@@ -81,10 +81,14 @@
           "light": {
             "name": "Licht",
             "data": {
-              "light_start_pct": "Licht startet mit"
+              "light_start_pct": "Licht startet mit",
+              "light_end_pct": "Licht zur Weckzeit",
+              "light_off_at_end": "Licht am Ende ausschalten"
             },
             "data_description": {
-              "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat."
+              "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat.",
+              "light_end_pct": "Der echte Alarm nach der Eskalation geht trotzdem auf volle Helligkeit.",
+              "light_off_at_end": "Nach „Wecker aus“ oder Auto-aus. Aus: das Licht bleibt an."
             }
           },
           "sleep": {
@@ -156,10 +160,14 @@
             "light": {
               "name": "Licht",
               "data": {
-                "light_start_pct": "Licht startet mit"
+                "light_start_pct": "Licht startet mit",
+                "light_end_pct": "Licht zur Weckzeit",
+                "light_off_at_end": "Licht am Ende ausschalten"
               },
               "data_description": {
-                "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat."
+                "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat.",
+                "light_end_pct": "Der echte Alarm nach der Eskalation geht trotzdem auf volle Helligkeit.",
+                "light_off_at_end": "Nach „Wecker aus“ oder Auto-aus. Aus: das Licht bleibt an."
               }
             }
           }
@@ -209,10 +217,14 @@
             "light": {
               "name": "Licht",
               "data": {
-                "light_start_pct": "Licht startet mit"
+                "light_start_pct": "Licht startet mit",
+                "light_end_pct": "Licht zur Weckzeit",
+                "light_off_at_end": "Licht am Ende ausschalten"
               },
               "data_description": {
-                "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat."
+                "light_start_pct": "Helligkeit zu Beginn des Einblendens. 0,4 % ist die niedrigste Stufe, die eine Lampe hat.",
+                "light_end_pct": "Der echte Alarm nach der Eskalation geht trotzdem auf volle Helligkeit.",
+                "light_off_at_end": "Nach „Wecker aus“ oder Auto-aus. Aus: das Licht bleibt an."
               }
             }
           }

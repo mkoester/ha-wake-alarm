@@ -38,6 +38,7 @@ async def calls(hass: HomeAssistant):
             "volume": ("media_player", "volume_set"),
             "stop": ("media_player", "media_stop"),
             "light": ("light", "turn_on"),
+            "light_off": ("light", "turn_off"),
         }.items()
     }
 
@@ -116,8 +117,20 @@ async def test_morning_fade_then_stop(hass: HomeAssistant, calls, freezer):
     assert calls["stop"], "media_stop was not called"
     assert calls["volume"][-1].data["volume_level"] == 0.3
     assert len(calls["light"]) == light_calls
+    assert calls["light_off"] == []
     # Tuesday's occurrence is used up: next is Wednesday.
     assert hass.states.get("sensor.work_next_ring").state == at(16, 7).astimezone(ZoneInfo("UTC")).isoformat()
+    await _teardown(hass, entry)
+
+
+async def test_stop_turns_the_light_off_when_asked(hass: HomeAssistant, calls, freezer):
+    freezer.move_to(at(14, 21))
+    entry = await _setup(hass, _alarm(light_off_at_end=True))
+    await tick(hass, freezer, at(15, 6, 30))
+    await hass.services.async_call("button", "press", {"entity_id": "button.bedroom_stop_alarm"}, blocking=True)
+    await settle(hass)
+    assert ringing(hass).state == "off"
+    assert [c.data for c in calls["light_off"]] == [{"entity_id": LIGHT}]
     await _teardown(hass, entry)
 
 

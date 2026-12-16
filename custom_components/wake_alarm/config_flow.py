@@ -48,6 +48,8 @@ from .const import (
     CONF_LABEL,
     CONF_LIGHT,
     CONF_LIGHT_LEAD,
+    CONF_LIGHT_END,
+    CONF_LIGHT_OFF_AT_END,
     CONF_LIGHT_START,
     CONF_MAX_SNOOZES,
     CONF_PLAYER,
@@ -140,6 +142,10 @@ _FIELDS: dict[str, Any] = {
     CONF_LIGHT_START: NumberSelector(
         NumberSelectorConfig(min=0.4, max=20, step=0.1, unit_of_measurement="%", mode=NumberSelectorMode.BOX)
     ),
+    CONF_LIGHT_END: NumberSelector(
+        NumberSelectorConfig(min=5, max=100, step=5, unit_of_measurement="%", mode=NumberSelectorMode.SLIDER)
+    ),
+    CONF_LIGHT_OFF_AT_END: BooleanSelector(),
 }
 _FIELDS |= {
     CONF_SLEEP_SOUND: _SOUND,

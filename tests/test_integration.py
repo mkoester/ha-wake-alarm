@@ -122,7 +122,7 @@ async def test_alarm_subentry_flow_creates_entities(hass: HomeAssistant, berlin,
             "timing": {"light_lead_min": 20.0, "sound_lead_min": 10, "escalation_min": 10, "snooze_min": 5,
                        "max_snoozes": 3, "auto_off_min": 30},
             "volume": {"volume_start": 0.05, "volume_end": 0.5, "volume_alarm": 0.7},
-            "light": {"light_start_pct": 1.5},
+            "light": {"light_start_pct": 1.5, "light_end_pct": 80, "light_off_at_end": True},
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -131,7 +131,7 @@ async def test_alarm_subentry_flow_creates_entities(hass: HomeAssistant, berlin,
     (sub,) = entry.subentries.values()
     assert sub.data["weekdays"] == ["mon", "tue", "wed", "thu", "fri"]  # calendar order
     assert sub.data["light_lead_min"] == 20 and isinstance(sub.data["light_lead_min"], int)
-    assert sub.data["light_start_pct"] == 1.5
+    assert (sub.data["light_start_pct"], sub.data["light_end_pct"], sub.data["light_off_at_end"]) == (1.5, 80, True)
     assert hass.states.get("sensor.work_next_ring").state == utc(2026, 12, 15, 6, 30)
     assert hass.states.get("switch.work_enabled").state == "on"
     assert hass.states.get("time.work_time").state == "06:30:00"

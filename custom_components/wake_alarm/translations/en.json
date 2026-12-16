@@ -81,10 +81,14 @@
           "light": {
             "name": "Light",
             "data": {
-              "light_start_pct": "Light starts at"
+              "light_start_pct": "Light starts at",
+              "light_end_pct": "Light at the alarm time",
+              "light_off_at_end": "Turn the light off at the end"
             },
             "data_description": {
-              "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has."
+              "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has.",
+              "light_end_pct": "The real alarm after the escalation still goes to full.",
+              "light_off_at_end": "After stop or auto-off. Off: the light stays on."
             }
           },
           "sleep": {
@@ -156,10 +160,14 @@
             "light": {
               "name": "Light",
               "data": {
-                "light_start_pct": "Light starts at"
+                "light_start_pct": "Light starts at",
+                "light_end_pct": "Light at the alarm time",
+                "light_off_at_end": "Turn the light off at the end"
               },
               "data_description": {
-                "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has."
+                "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has.",
+                "light_end_pct": "The real alarm after the escalation still goes to full.",
+                "light_off_at_end": "After stop or auto-off. Off: the light stays on."
               }
             }
           }
@@ -209,10 +217,14 @@
             "light": {
               "name": "Light",
               "data": {
-                "light_start_pct": "Light starts at"
+                "light_start_pct": "Light starts at",
+                "light_end_pct": "Light at the alarm time",
+                "light_off_at_end": "Turn the light off at the end"
               },
               "data_description": {
-                "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has."
+                "light_start_pct": "Brightness at the start of the fade. 0.4 % is the lowest step a light has.",
+                "light_end_pct": "The real alarm after the escalation still goes to full.",
+                "light_off_at_end": "After stop or auto-off. Off: the light stays on."
               }
             }
           }

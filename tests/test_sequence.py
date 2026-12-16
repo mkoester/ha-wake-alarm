@@ -8,6 +8,7 @@ from custom_components.wake_alarm.sequence import (
     Event,
     Phase,
     Play,
+    LightOff,
     SetLight,
     SetVolume,
     SleepPlan,
@@ -39,8 +40,8 @@ def test_light_start_setting_and_its_default_for_older_alarms():
     brighter = AlarmPlan.from_settings(RING, {**ALARM_DEFAULTS, "light_start_pct": 2.0})
     _, cmds, _ = alarm_step(brighter, AlarmState(), at(6, 30), None, playing=False, light_ok=True)
     assert cmds == [SetLight(5, 2200, 20.0)]
-    older = {k: v for k, v in ALARM_DEFAULTS.items() if k != "light_start_pct"}
-    assert AlarmPlan.from_settings(RING, older).light_start_pct == 0.4
+    older = AlarmPlan.from_settings(RING, {k: v for k, v in ALARM_DEFAULTS.items() if k not in ("light_start_pct", "light_end_pct", "light_off_at_end")})
+    assert (older.light_start_pct, older.light_end_pct, older.light_off_at_end) == (0.4, 100, False)
 
 
 def test_full_run_fade_alarm_snooze_auto_off():
@@ -88,6 +89,24 @@ def test_full_run_fade_alarm_snooze_auto_off():
     assert cmds == [Play("alarm")]
     s, cmds, nxt = alarm_step(PLAN, s, at(7, 50), None, playing=True, light_ok=True)
     assert (s.phase, cmds, nxt) == (Phase.DONE, [StopMedia()], None)
+
+
+def test_light_end_level_holds_and_the_alarm_still_goes_full():
+    dimmer = AlarmPlan.from_settings(RING, {**ALARM_DEFAULTS, "light_end_pct": 60})
+    _, cmds, _ = alarm_step(dimmer, AlarmState(), at(7, 5), None, playing=True, light_ok=True)
+    assert cmds[0] == SetLight(153, 4000, 20.0)  # 255 * 0.6
+    _, cmds, _ = alarm_step(dimmer, AlarmState(), at(7, 10), None, playing=True, light_ok=True)
+    assert SetLight(255, 5000, 0) in cmds
+
+
+def test_light_off_at_end_on_stop_and_auto_off_but_only_with_a_light():
+    off = AlarmPlan.from_settings(RING, {**ALARM_DEFAULTS, "light_off_at_end": True})
+    _, cmds, _ = alarm_step(off, AlarmState(), at(6, 40), Event.STOP, playing=True, light_ok=True)
+    assert cmds == [StopMedia(), LightOff()]
+    _, cmds, _ = alarm_step(off, AlarmState(Phase.ALARM, 0, at(7, 40)), at(7, 40), None, playing=True, light_ok=True)
+    assert cmds == [StopMedia(), LightOff()]
+    _, cmds, _ = alarm_step(off, AlarmState(), at(6, 40), Event.STOP, playing=True, light_ok=False)
+    assert cmds == [StopMedia()]
 
 
 def test_stop_ends_any_phase():

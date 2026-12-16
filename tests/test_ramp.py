@@ -36,6 +36,7 @@ def test_brightness_starts_at_the_setting():
     assert brightness(0.0, 0.0) == 1  # never off, even from 0 %
     assert brightness(0.0, 2.0) == 5  # 255 * 0.02 = 5.1
     assert brightness(0.5, 2.0) == 59  # the curve runs from the start level, not from 0
+    assert brightness(1.0, 0.4, 60) == 153  # and ends at the end level: 255 * 0.6
 
 
 def test_kelvin_and_volume_ends():

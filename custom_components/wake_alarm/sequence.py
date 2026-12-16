@@ -18,6 +18,8 @@ from .const import (
     CONF_AUTO_OFF,
     CONF_ESCALATION,
     CONF_LIGHT_LEAD,
+    CONF_LIGHT_END,
+    CONF_LIGHT_OFF_AT_END,
     CONF_LIGHT_START,
     CONF_MAX_SNOOZES,
     CONF_SNOOZE,
@@ -55,6 +57,11 @@ class SetLight:
 
 
 @dataclass(frozen=True)
+class LightOff:
+    pass
+
+
+@dataclass(frozen=True)
 class SetVolume:
     level: float
 
@@ -69,7 +76,7 @@ class StopMedia:
     pass
 
 
-type Command = SetLight | SetVolume | Play | StopMedia
+type Command = SetLight | LightOff | SetVolume | Play | StopMedia
 
 
 # --- the alarm --------------------------------------------------------------------
@@ -88,6 +95,8 @@ class AlarmPlan:
     volume_end: float
     volume_alarm: float
     light_start_pct: float
+    light_end_pct: float
+    light_off_at_end: bool
 
     @classmethod
     def from_settings(cls, ring: datetime, s: Mapping[str, Any]) -> AlarmPlan:
@@ -106,6 +115,8 @@ class AlarmPlan:
             volume_end=s[CONF_VOLUME_END],
             volume_alarm=s[CONF_VOLUME_ALARM],
             light_start_pct=s.get(CONF_LIGHT_START, ALARM_DEFAULTS[CONF_LIGHT_START]),
+            light_end_pct=s.get(CONF_LIGHT_END, ALARM_DEFAULTS[CONF_LIGHT_END]),
+            light_off_at_end=s.get(CONF_LIGHT_OFF_AT_END, ALARM_DEFAULTS[CONF_LIGHT_OFF_AT_END]),
         )
 
     @property
@@ -144,7 +155,7 @@ def alarm_step(
     if state.phase is Phase.DONE:
         return state, [], None
     if event is Event.STOP:
-        return AlarmState(Phase.DONE, state.snoozes), [StopMedia()], None
+        return _done(plan, state, light_ok)
     if event is Event.SNOOZE and state.phase is not Phase.SNOOZED:
         if state.snoozes < plan.max_snoozes:
             until = now + plan.snooze
@@ -158,7 +169,7 @@ def alarm_step(
         case Phase.ALARM:
             assert state.until is not None
             if now >= state.until:
-                return AlarmState(Phase.DONE, state.snoozes), [StopMedia()], None
+                return _done(plan, state, light_ok)
             return state, [] if playing else [Play("alarm")], min(now + ALARM_TICK, state.until)
         case Phase.SNOOZED:
             assert state.until is not None
@@ -173,7 +184,7 @@ def _fade(plan: AlarmPlan, now: datetime, playing: bool, light_ok: bool) -> list
     cmds: list[Command] = []
     if light_ok and now >= plan.light_from:
         p = progress(now, plan.light_from, plan.ring)
-        cmds.append(SetLight(brightness(p, plan.light_start_pct), color_temp_kelvin(p), FADE_TICK.total_seconds()))
+        cmds.append(SetLight(brightness(p, plan.light_start_pct, plan.light_end_pct), color_temp_kelvin(p), FADE_TICK.total_seconds()))
     if now >= plan.sound_from:
         q = progress(now, plan.sound_from, plan.ring)
         cmds.append(SetVolume(volume(q, plan.volume_start, plan.volume_end)))
@@ -186,6 +197,14 @@ def _next_fade_step(plan: AlarmPlan, now: datetime) -> datetime:
     """The next tick, or earlier if the light, the sound or the escalation starts before it."""
     marks = [t for t in (plan.light_from, plan.sound_from, plan.escalate_at) if t > now]
     return min([now + FADE_TICK, *marks])
+
+
+def _done(plan: AlarmPlan, state: AlarmState, light_ok: bool) -> Step:
+    """The end: by stop or auto-off. The light stays on unless the alarm says otherwise."""
+    cmds: list[Command] = [StopMedia()]
+    if plan.light_off_at_end and light_ok:
+        cmds.append(LightOff())
+    return AlarmState(Phase.DONE, state.snoozes), cmds, None
 
 
 def _ring(plan: AlarmPlan, state: AlarmState, now: datetime, light_ok: bool) -> Step:

@@ -8,13 +8,13 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import WakeAlarmConfigEntry
+from . import GentleWakeConfigEntry
 from .const import CONF_ENABLED
 from .entity import AlarmEntity, ClockEntity, add_alarm_entities
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: WakeAlarmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
+    hass: HomeAssistant, entry: GentleWakeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     if entry.runtime_data.has_player:  # sleep sounds need something to play them
         async_add_entities([SleepSounds(entry.runtime_data, "sleep_sounds")])

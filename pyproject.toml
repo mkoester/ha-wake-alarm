@@ -1,5 +1,5 @@
 [project]
-name = "ha-wake-alarm"
+name = "ha-gentle-wake"
 version = "0.1.0"
 description = "Home Assistant integration: wake-up alarms with a light fade and sound ramp"
 requires-python = ">=3.14"

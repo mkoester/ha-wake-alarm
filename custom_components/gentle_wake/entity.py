@@ -13,7 +13,7 @@ from .const import DOMAIN, SUBENTRY_ALARM
 from .coordinator import ClockCoordinator
 
 if TYPE_CHECKING:
-    from . import WakeAlarmConfigEntry
+    from . import GentleWakeConfigEntry
 
 
 class ClockEntity(Entity):
@@ -50,7 +50,7 @@ class AlarmEntity(ClockEntity):
 
 
 def add_alarm_entities(
-    entry: WakeAlarmConfigEntry,
+    entry: GentleWakeConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
     build: Callable[[ClockCoordinator, str], Iterable[Entity]],
 ) -> None:

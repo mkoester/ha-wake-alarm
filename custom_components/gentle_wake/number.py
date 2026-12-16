@@ -6,12 +6,12 @@ from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import WakeAlarmConfigEntry
+from . import GentleWakeConfigEntry
 from .entity import AlarmEntity, add_alarm_entities
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: WakeAlarmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
+    hass: HomeAssistant, entry: GentleWakeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     add_alarm_entities(entry, async_add_entities, lambda c, aid: [SkipCount(c, aid, "skip_count")])
 

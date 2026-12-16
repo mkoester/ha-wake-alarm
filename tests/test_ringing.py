@@ -14,7 +14,7 @@ from pytest_homeassistant_custom_component.common import (
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.core import HomeAssistant
 
-from custom_components.wake_alarm.const import ALARM_DEFAULTS, DOMAIN, SLEEP_DEFAULTS, SUBENTRY_ALARM
+from custom_components.gentle_wake.const import ALARM_DEFAULTS, DOMAIN, SLEEP_DEFAULTS, SUBENTRY_ALARM
 
 TZ = ZoneInfo("Europe/Berlin")
 PLAYER, LIGHT = "media_player.speaker", "light.lamp"
@@ -264,7 +264,7 @@ async def test_alarm_stops_sleep_sounds(hass: HomeAssistant, calls, freezer):
 @pytest.mark.parametrize(("features", "seeks"), [(512 | 4 | 2, [1200.0]), (512 | 4, [])])
 async def test_random_start_on_a_player_that_can_seek(hass: HomeAssistant, calls, freezer, monkeypatch, features, seeks):
     seek_calls = async_mock_service(hass, "media_player", "media_seek")
-    monkeypatch.setattr("custom_components.wake_alarm.runner.random.random", lambda: 0.5)
+    monkeypatch.setattr("custom_components.gentle_wake.runner.random.random", lambda: 0.5)
     freezer.move_to(at(14, 21))
     entry = await _setup(hass, _alarm())
     await tick(hass, freezer, at(15, 6, 50))  # sound starts
@@ -279,7 +279,7 @@ async def test_random_start_on_a_player_that_can_seek(hass: HomeAssistant, calls
 
 
 async def test_bundled_sounds_fill_empty_fields(hass: HomeAssistant, calls, freezer):
-    from custom_components.wake_alarm.sounds import Sound
+    from custom_components.gentle_wake.sounds import Sound
 
     freezer.move_to(at(14, 21))
     entry = await _setup(hass, _alarm(sound=None))
@@ -287,9 +287,9 @@ async def test_bundled_sounds_fill_empty_fields(hass: HomeAssistant, calls, free
     bundled.media_key = "local"
     bundled.available = [Sound("rain.mp3", "nature", "0", 1), Sound("bell.mp3", "alarm", "0", 1)]
     await tick(hass, freezer, at(15, 6, 50))
-    assert calls["play"][-1].data["media_content_id"] == "media-source://media_source/local/wake_alarm/rain.mp3"
+    assert calls["play"][-1].data["media_content_id"] == "media-source://media_source/local/gentle_wake/rain.mp3"
     await tick(hass, freezer, at(15, 7, 10))
-    assert calls["play"][-1].data["media_content_id"] == "media-source://media_source/local/wake_alarm/bell.mp3"
+    assert calls["play"][-1].data["media_content_id"] == "media-source://media_source/local/gentle_wake/bell.mp3"
     assert entry.runtime_data._state["last_nature_sound"] == "rain.mp3"
     await _teardown(hass, entry)
 

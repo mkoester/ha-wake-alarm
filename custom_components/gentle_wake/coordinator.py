@@ -50,7 +50,7 @@ from .sounds import ALARM, NATURE
 from .sequence import AlarmPlan, AlarmState, Event, Phase, SleepPlan, alarm_step, sleep_step, start_time
 
 if TYPE_CHECKING:
-    from . import WakeAlarmConfigEntry
+    from . import GentleWakeConfigEntry
 
 _LOGGER = logging.getLogger(__name__)
 STORE_VERSION = 1
@@ -90,7 +90,7 @@ class ClockCoordinator:
     def __init__(
         self,
         hass: HomeAssistant,
-        entry: WakeAlarmConfigEntry,
+        entry: GentleWakeConfigEntry,
         store: Store[dict[str, Any]],
         state: dict[str, Any],
         holidays: Container[date],
@@ -112,13 +112,13 @@ class ClockCoordinator:
         self._sleep_runner: Runner | None = None
 
     @classmethod
-    async def create(cls, hass: HomeAssistant, entry: WakeAlarmConfigEntry) -> ClockCoordinator:
+    async def create(cls, hass: HomeAssistant, entry: GentleWakeConfigEntry) -> ClockCoordinator:
         store: Store[dict[str, Any]] = Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}")
         state = await store.async_load() or {SKIP_COUNTS: {}}
         return cls(hass, entry, store, state, await cls._load_holidays(hass, entry))
 
     @staticmethod
-    async def _load_holidays(hass: HomeAssistant, entry: WakeAlarmConfigEntry) -> Container[date]:
+    async def _load_holidays(hass: HomeAssistant, entry: GentleWakeConfigEntry) -> Container[date]:
         if not (country := entry.data.get(CONF_COUNTRY)):
             return frozenset()
         return await hass.async_add_executor_job(
@@ -126,7 +126,7 @@ class ClockCoordinator:
         )
 
     @staticmethod
-    async def remove_store(hass: HomeAssistant, entry: WakeAlarmConfigEntry) -> None:
+    async def remove_store(hass: HomeAssistant, entry: GentleWakeConfigEntry) -> None:
         await Store(hass, STORE_VERSION, f"{DOMAIN}.{entry.entry_id}").async_remove()
 
     # --- reading -------------------------------------------------------------

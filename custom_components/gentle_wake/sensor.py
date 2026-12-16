@@ -8,12 +8,12 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import WakeAlarmConfigEntry
+from . import GentleWakeConfigEntry
 from .entity import AlarmEntity, ClockEntity, add_alarm_entities
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: WakeAlarmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
+    hass: HomeAssistant, entry: GentleWakeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     async_add_entities([ClockNextAlarm(entry.runtime_data, "next_alarm")])
     add_alarm_entities(entry, async_add_entities, lambda c, aid: [AlarmNextRing(c, aid, "next_ring")])

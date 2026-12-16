@@ -12,8 +12,8 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr
 from homeassistant.helpers.trigger import async_validate_trigger_config
 
-from custom_components.wake_alarm.const import ALARM_DEFAULTS, DOMAIN, SLEEP_DEFAULTS, SUBENTRY_ALARM
-from custom_components.wake_alarm.sentences import triggers
+from custom_components.gentle_wake.const import ALARM_DEFAULTS, DOMAIN, SLEEP_DEFAULTS, SUBENTRY_ALARM
+from custom_components.gentle_wake.sentences import triggers
 
 TZ = ZoneInfo("Europe/Berlin")
 

@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 
 import pytest
 
-from custom_components.wake_alarm.ramp import brightness, color_temp_kelvin, progress, volume
+from custom_components.gentle_wake.ramp import brightness, color_temp_kelvin, progress, volume
 
 T0 = datetime(2026, 12, 15, 6, 30)
 T1 = T0 + timedelta(minutes=30)

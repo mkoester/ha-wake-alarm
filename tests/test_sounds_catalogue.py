@@ -31,6 +31,6 @@ def test_every_non_own_sound_has_author_licence_and_changes():
 
 
 def test_shipped_catalogue_parses():
-    from custom_components.wake_alarm.sounds import parse_catalogue
+    from custom_components.gentle_wake.sounds import parse_catalogue
 
-    parse_catalogue((ROOT / "custom_components" / "wake_alarm" / "sounds.json").read_text())
+    parse_catalogue((ROOT / "custom_components" / "gentle_wake" / "sounds.json").read_text())

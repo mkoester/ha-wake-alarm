@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from custom_components.wake_alarm.const import ALARM_DEFAULTS
-from custom_components.wake_alarm.sequence import (
+from custom_components.gentle_wake.const import ALARM_DEFAULTS
+from custom_components.gentle_wake.sequence import (
     AlarmPlan,
     AlarmState,
     Event,
@@ -140,7 +140,7 @@ def test_sleep_sounds_fade_out_and_stop():
 
 
 def test_seek_position():
-    from custom_components.wake_alarm.sequence import seek_position
+    from custom_components.gentle_wake.sequence import seek_position
 
     assert seek_position(3600, 1200, 0.5) == 1200.0  # anywhere in the first 40 of 60 min
     assert seek_position(3600, 1200, 0.0) == 0.0

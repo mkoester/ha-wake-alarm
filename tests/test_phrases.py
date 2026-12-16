@@ -3,8 +3,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.wake_alarm.phrases import clock_time, day_phrase, days_phrase, parse_number, when_phrase
-from custom_components.wake_alarm.sentences import CREATE_DAYS, sentence_language, triggers
+from custom_components.gentle_wake.phrases import clock_time, day_phrase, days_phrase, parse_number, when_phrase
+from custom_components.gentle_wake.sentences import CREATE_DAYS, sentence_language, triggers
 
 MON = date(2026, 12, 14)
 

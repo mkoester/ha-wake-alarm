@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er
 
-from custom_components.wake_alarm.const import ALARM_DEFAULTS, DOMAIN, SUBENTRY_ALARM
+from custom_components.gentle_wake.const import ALARM_DEFAULTS, DOMAIN, SUBENTRY_ALARM
 
 TZ = ZoneInfo("Europe/Berlin")
 MONDAY_EVENING = datetime(2026, 12, 14, 21, 0, tzinfo=TZ)

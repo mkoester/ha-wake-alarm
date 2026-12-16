@@ -1,4 +1,4 @@
-"""Wake Alarm: wake-up alarms with a light fade and a sound ramp."""
+"""Gentle Wake: wake-up alarms with a light fade and a sound ramp."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ PLATFORMS = [
     Platform.TIME,
 ]
 
-type WakeAlarmConfigEntry = ConfigEntry[ClockCoordinator]
+type GentleWakeConfigEntry = ConfigEntry[ClockCoordinator]
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -59,10 +59,10 @@ async def _async_register_card(hass: HomeAssistant) -> None:
     await hass.http.async_register_static_paths(
         [StaticPathConfig(CARD_URL, str(Path(__file__).parent / "frontend"), cache_headers=False)]
     )
-    add_extra_js_url(hass, f"{CARD_URL}/wake-alarm-card.js?v={version}")
+    add_extra_js_url(hass, f"{CARD_URL}/gentle-wake-card.js?v={version}")
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: WakeAlarmConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: GentleWakeConfigEntry) -> bool:
     coordinator = await ClockCoordinator.create(hass, entry)
     # Registered here, before the alarms' devices that point at it with via_device_id.
     dev_reg = dr.async_get(hass)
@@ -81,15 +81,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: WakeAlarmConfigEntry) ->
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: WakeAlarmConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: GentleWakeConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
-async def async_remove_entry(hass: HomeAssistant, entry: WakeAlarmConfigEntry) -> None:
+async def async_remove_entry(hass: HomeAssistant, entry: GentleWakeConfigEntry) -> None:
     await ClockCoordinator.remove_store(hass, entry)
 
 
-async def _async_entry_updated(hass: HomeAssistant, entry: WakeAlarmConfigEntry) -> None:
+async def _async_entry_updated(hass: HomeAssistant, entry: GentleWakeConfigEntry) -> None:
     """Reload when alarms were added or removed or the clock changed; else just recompute.
 
     Toggling or retiming an alarm through its entities updates the subentry too, and a

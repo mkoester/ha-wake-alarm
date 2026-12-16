@@ -42,7 +42,7 @@ async def async_setup_voice(hass: HomeAssistant) -> CALLBACK_TYPE | None:
     def log(level: int, msg: str, **kwargs: Any) -> None:
         _LOGGER.log(level, msg, **kwargs)
 
-    return await async_initialize_triggers(hass, configs, action, DOMAIN, "Wake Alarm voice", log)
+    return await async_initialize_triggers(hass, configs, action, DOMAIN, "Gentle Wake voice", log)
 
 
 # --- which clock --------------------------------------------------------------------

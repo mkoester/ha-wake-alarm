@@ -1,4 +1,4 @@
-# Word lists for the Wake Alarm sentence wildcards. Copy to
+# Word lists for the Gentle Wake sentence wildcards. Copy to
 # /share/speech-to-phrase/custom_sentences/de/sentences.yaml and restart Speech-to-Phrase.
 language: "de"
 lists:

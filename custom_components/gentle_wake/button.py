@@ -6,12 +6,12 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from . import WakeAlarmConfigEntry
+from . import GentleWakeConfigEntry
 from .entity import ClockEntity
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: WakeAlarmConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
+    hass: HomeAssistant, entry: GentleWakeConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback
 ) -> None:
     c = entry.runtime_data
     async_add_entities([SnoozeButton(c, "snooze"), StopButton(c, "stop")])

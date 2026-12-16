@@ -1,4 +1,4 @@
-// Pure helpers for the Wake Alarm card: texts, weekdays and dates. No DOM, no Home Assistant,
+// Pure helpers for the Gentle Wake card: texts, weekdays and dates. No DOM, no Home Assistant,
 // so `node --test` can test them (tests/js/).
 
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];

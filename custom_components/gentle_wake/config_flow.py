@@ -249,7 +249,7 @@ def _targets(user_input: Mapping[str, Any]) -> tuple[dict[str, str], dict[str, s
     return chosen, ({} if chosen else {"base": "no_target"})
 
 
-class WakeAlarmConfigFlow(ConfigFlow, domain=DOMAIN):
+class GentleWakeConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     def __init__(self) -> None:

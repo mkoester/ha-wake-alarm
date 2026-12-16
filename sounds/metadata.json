@@ -1,11 +1,11 @@
 {
-  "base_url": "https://github.com/mkoester/ha-wake-alarm/releases/download/sounds-v1/",
+  "base_url": "https://github.com/mkoester/ha-gentle-wake/releases/download/sounds-v1/",
   "sounds": [
     {
       "file": "regen.mp3",
       "kind": "nature",
       "title": "Rain",
-      "source": {"title": "Synthesised rain", "author": "ha-wake-alarm", "url": null},
+      "source": {"title": "Synthesised rain", "author": "ha-gentle-wake", "url": null},
       "license": {"name": "MIT, like the code", "url": "LICENSE"},
       "changes": null
     },

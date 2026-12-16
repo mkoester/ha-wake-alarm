@@ -5,8 +5,8 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import AiohttpClien
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.wake_alarm.downloads import BundledSounds
-from custom_components.wake_alarm.sounds import Catalogue, Sound, media_item, missing, parse_catalogue, pick
+from custom_components.gentle_wake.downloads import BundledSounds
+from custom_components.gentle_wake.sounds import Catalogue, Sound, media_item, missing, parse_catalogue, pick
 
 BASE = "https://example.invalid/sounds/"
 
@@ -37,7 +37,7 @@ def test_pick_never_repeats_last_time():
 
 
 def test_media_item():
-    assert media_item("local", "rain.mp3")["media_content_id"] == "media-source://media_source/local/wake_alarm/rain.mp3"
+    assert media_item("local", "rain.mp3")["media_content_id"] == "media-source://media_source/local/gentle_wake/rain.mp3"
 
 
 async def test_download_checks_the_hash_and_keeps_good_files(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, tmp_path):
@@ -45,15 +45,15 @@ async def test_download_checks_the_hash_and_keeps_good_files(hass: HomeAssistant
     cat = Catalogue(BASE, (sound("rain.mp3", data=good), sound("bell.mp3", "alarm", data=b"expected")))
     aioclient_mock.get(BASE + "rain.mp3", content=good)
     aioclient_mock.get(BASE + "bell.mp3", content=bad)
-    bundled = BundledSounds(hass, cat, "local", tmp_path / "wake_alarm")
+    bundled = BundledSounds(hass, cat, "local", tmp_path / "gentle_wake")
 
     await bundled.async_ensure()
     assert [s.file for s in bundled.available] == ["rain.mp3"]
-    assert (tmp_path / "wake_alarm" / "rain.mp3").read_bytes() == good
-    assert sorted(p.name for p in (tmp_path / "wake_alarm").iterdir()) == ["rain.mp3"]  # no .part left
+    assert (tmp_path / "gentle_wake" / "rain.mp3").read_bytes() == good
+    assert sorted(p.name for p in (tmp_path / "gentle_wake").iterdir()) == ["rain.mp3"]  # no .part left
     assert bundled.choose("alarm", None, 0.0) == (None, None)
     item, file = bundled.choose("nature", None, 0.0)
-    assert file == "rain.mp3" and item["media_content_id"].endswith("/local/wake_alarm/rain.mp3")
+    assert file == "rain.mp3" and item["media_content_id"].endswith("/local/gentle_wake/rain.mp3")
 
     # The next start downloads only what is still missing.
     calls = aioclient_mock.call_count
@@ -64,7 +64,7 @@ async def test_download_checks_the_hash_and_keeps_good_files(hass: HomeAssistant
 async def test_download_failure_is_not_fatal(hass: HomeAssistant, aioclient_mock: AiohttpClientMocker, tmp_path):
     cat = Catalogue(BASE, (sound("rain.mp3"),))
     aioclient_mock.get(BASE + "rain.mp3", status=404)
-    bundled = BundledSounds(hass, cat, "local", tmp_path / "wake_alarm")
+    bundled = BundledSounds(hass, cat, "local", tmp_path / "gentle_wake")
     await bundled.async_ensure()
     assert bundled.available == []
-    assert list((tmp_path / "wake_alarm").iterdir()) == []
+    assert list((tmp_path / "gentle_wake").iterdir()) == []

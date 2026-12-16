@@ -1,4 +1,4 @@
-# Wake Alarm for Home Assistant
+# Gentle Wake for Home Assistant
 
 **Status: first release, not yet run on real hardware by anyone but its author.** Design: [docs/design.md](docs/design.md).
 
@@ -20,11 +20,11 @@ ramps up during the minutes before the alarm time, then a real alarm rings until
 
 ## Installation
 
-In HACS: *⋮ → Custom repositories*, add this repository as an *Integration*, install **Wake Alarm**
-and restart Home Assistant. Without HACS: copy `custom_components/wake_alarm` into your
+In HACS: *⋮ → Custom repositories*, add this repository as an *Integration*, install **Gentle Wake**
+and restart Home Assistant. Without HACS: copy `custom_components/gentle_wake` into your
 `config/custom_components/` and restart.
 
-Then *Settings → Devices & services → Add integration → Wake Alarm*: give the clock a name, pick its
+Then *Settings → Devices & services → Add integration → Gentle Wake*: give the clock a name, pick its
 room, then a media player, a dimmable light or both. *Reconfigure* changes these later. Add alarms from
 the clock's entry (*Add alarm*) or the card; the clock's options hold the defaults for new alarms and the
 sleep sounds.
@@ -32,7 +32,7 @@ sleep sounds.
 ## Card
 
 The integration loads its card on every dashboard by itself; there is no resource to add. In a
-dashboard: *Add card → Wake Alarm*, then pick the clock. It shows the clock's alarms with their next
+dashboard: *Add card → Gentle Wake*, then pick the clock. It shows the clock's alarms with their next
 ring, and lets you change the time, the days and the name, switch an alarm on or off, skip its next
 occurrence, add and delete alarms, and stop or snooze one that is ringing. Defaults, sounds, lead times
 and volumes stay in the integration's settings.
@@ -40,10 +40,19 @@ and volumes stay in the integration's settings.
 ## Sounds
 
 Leave a sound field empty to use the bundled sounds ([SOUNDS.md](SOUNDS.md)): on first start they are
-downloaded from this repository's `sounds-v1` release into `wake_alarm/` in your media folder, about
+downloaded from this repository's `sounds-v1` release into `gentle_wake/` in your media folder, about
 55 MB per nature sound. Any audio file from the media browser works too, including your own uploads
 (*Media → My media*). On a player that can seek, the wake-up and sleep sounds start at a random
 point each time.
+
+## Related
+
+[hass-wake-alarm](https://github.com/scootaash/hass-wake-alarm) by scootaash is a sunrise alarm
+built around music: playlists and favourites on Sonos and other players, phone notifications with
+Snooze/Dismiss, presence and condition gates. Gentle Wake is built around local sounds and voice:
+several alarms per clock, nature sounds on players that do not repeat (such as the Voice PE), sleep
+sounds, and voice control that works with Speech-to-Phrase. The two cannot share a name: this
+integration was called "Wake Alarm" (`wake_alarm`) until 2026-12-16, the same domain as theirs.
 
 ## License
 

@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from custom_components.wake_alarm.schedule import next_occurrence, ring_time
+from custom_components.gentle_wake.schedule import next_occurrence, ring_time
 
 TZ = ZoneInfo("Europe/Berlin")
 WORKDAYS = frozenset(range(5))

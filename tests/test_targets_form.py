@@ -1,6 +1,6 @@
-from custom_components.wake_alarm.const import SECTIONS
-from custom_components.wake_alarm.form import flatten, order_errors
-from custom_components.wake_alarm.targets import PLAY_MEDIA, VOLUME_SET, Candidate, suggest
+from custom_components.gentle_wake.const import SECTIONS
+from custom_components.gentle_wake.form import flatten, order_errors
+from custom_components.gentle_wake.targets import PLAY_MEDIA, VOLUME_SET, Candidate, suggest
 
 FULL = PLAY_MEDIA | VOLUME_SET
 

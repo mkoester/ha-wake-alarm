@@ -19,7 +19,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 METADATA = ROOT / "sounds" / "metadata.json"
-CATALOGUE = ROOT / "custom_components" / "wake_alarm" / "sounds.json"
+CATALOGUE = ROOT / "custom_components" / "gentle_wake" / "sounds.json"
 SOUNDS_MD = ROOT / "SOUNDS.md"
 
 
@@ -39,7 +39,7 @@ def sounds_md(meta: dict, files: dict[str, tuple[str, int]]) -> str:
     lines = [
         "# Bundled sounds",
         "",
-        "Downloaded on first use from the `sounds-v1` release into the `wake_alarm` folder of the media",
+        "Downloaded on first use from the `sounds-v1` release into the `gentle_wake` folder of the media",
         "directory. Each file keeps its own licence; the code is MIT.",
         "",
         "| File | Sound | Source | Author | Licence | Changes |",

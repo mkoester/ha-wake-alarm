@@ -9,7 +9,7 @@ import {
   hhmm,
   texts,
   toggleDay,
-} from "../../custom_components/wake_alarm/frontend/wake-alarm-lib.js";
+} from "../../custom_components/gentle_wake/frontend/gentle-wake-lib.js";
 
 const de = texts("de-DE");
 const en = texts("en");

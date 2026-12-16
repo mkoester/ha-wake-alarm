@@ -1,11 +1,11 @@
-// Wake Alarm card: one clock's alarms, for daily use. Design: docs/design.md § Card.
+// Gentle Wake card: one clock's alarms, for daily use. Design: docs/design.md § Card.
 // Served by the integration (static path + extra JS URL), so it needs no manual resource.
-// Plain custom elements, no Lit and no build step. Data comes from wake_alarm.list, changes go
+// Plain custom elements, no Lit and no build step. Data comes from gentle_wake.list, changes go
 // through the integration's actions, so the card needs no entity ids.
 
-import { WEEKDAYS, describeDays, describeRing, esc, hhmm, texts, toggleDay } from "./wake-alarm-lib.js";
+import { WEEKDAYS, describeDays, describeRing, esc, hhmm, texts, toggleDay } from "./gentle-wake-lib.js";
 
-const DOMAIN = "wake_alarm";
+const DOMAIN = "gentle_wake";
 
 const STYLE = `
   ha-card { padding: 16px; }
@@ -39,7 +39,7 @@ const STYLE = `
   .error { color: var(--error-color, #db4437); }
 `;
 
-class WakeAlarmCard extends HTMLElement {
+class GentleWakeCard extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
@@ -51,7 +51,7 @@ class WakeAlarmCard extends HTMLElement {
   static getConfigForm() {
     return {
       schema: [{ name: "entry", required: true, selector: { config_entry: { integration: DOMAIN } } }],
-      computeLabel: (schema) => (schema.name === "entry" ? "Wake Alarm" : undefined),
+      computeLabel: (schema) => (schema.name === "entry" ? "Gentle Wake" : undefined),
     };
   }
 
@@ -242,13 +242,13 @@ class WakeAlarmCard extends HTMLElement {
   }
 }
 
-if (!customElements.get("wake-alarm-card")) {
-  customElements.define("wake-alarm-card", WakeAlarmCard);
+if (!customElements.get("gentle-wake-card")) {
+  customElements.define("gentle-wake-card", GentleWakeCard);
   window.customCards = window.customCards || [];
   window.customCards.push({
-    type: "wake-alarm-card",
-    name: "Wake Alarm",
+    type: "gentle-wake-card",
+    name: "Gentle Wake",
     description: "One alarm clock's alarms: times, days, on/off, skip, stop and snooze.",
-    documentationURL: "https://github.com/mkoester/ha-wake-alarm",
+    documentationURL: "https://github.com/mkoester/ha-gentle-wake",
   });
 }

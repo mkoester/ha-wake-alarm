@@ -1,6 +1,6 @@
-# ha-wake-alarm
+# ha-gentle-wake
 
-A Home Assistant custom integration (domain `wake_alarm`): alarm clocks per room that fade a light in
+A Home Assistant custom integration (domain `gentle_wake`): alarm clocks per room that fade a light in
 and ramp a sound up before the alarm time, then ring with snooze. Also falling-asleep sounds. The design
 and the phase plan are in [docs/design.md](docs/design.md); read it before adding a feature.
 

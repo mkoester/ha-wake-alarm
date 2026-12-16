@@ -1,5 +1,11 @@
 # Design
 
+**Renamed 2026-12-16 from "Wake Alarm" (`wake_alarm`) to "Gentle Wake" (`gentle_wake`).** The old
+domain, name and card element (`wake-alarm-card`) were already taken by
+[scootaash/hass-wake-alarm](https://github.com/scootaash/hass-wake-alarm), which is in the HACS default
+list since 2026-05. Two integrations with one domain install into the same folder, so only one can be
+installed at a time.
+
 Decided 2026-12-15. It grew out of a YAML package with two fixed alarms (workday and one-off), one
 hard-coded player and one light. It worked but could not grow.
 
@@ -84,7 +90,7 @@ on the same clock stops it.
 
 - Every sound field uses the media selector, so any media-source item works, including files uploaded
   through *Media → My media*. "Random" picks from a folder and never repeats the previous pick.
-- Bundled sounds are downloaded into `wake_alarm/` in the media folder, so they sit next to the
+- Bundled sounds are downloaded into `gentle_wake/` in the media folder, so they sit next to the
   user's files in the media browser.
 - Audio licences are in `SOUNDS.md`. Only CC0, CC BY and CC BY-SA material, or our own synthesis, is
   bundled.
@@ -114,7 +120,7 @@ phone and no speaker is out of scope.
 
 ## Services
 
-`wake_alarm.create` (clock, time, weekdays, label, … returns the alarm id; without weekdays the clock's
+`gentle_wake.create` (clock, time, weekdays, label, … returns the alarm id; without weekdays the clock's
 default), `update` (time, weekdays, label, enabled), `skip` (n, 0 undoes), `delete`, `snooze`, `stop`, `list`
 (`SupportsResponse.ONLY`; with `clock` it also returns that clock's name and running state). Voice and a later dashboard card use
 these and nothing else.
@@ -174,7 +180,7 @@ and no area, the reply asks which one. Replies name days by calendar day ("heute
 6. Phone as backup ringer.
 7. The alarm card (decided 2026-12-16), below.
 
-## Card: `frontend/wake-alarm-card.js`
+## Card: `frontend/gentle-wake-card.js`
 
 A Lovelace card for one clock, for daily use. The defaults and the lead times stay in the integration's
 flows. Its config is `entry` (the clock's config entry id), picked in the visual editor with a config entry
@@ -184,11 +190,11 @@ selector.
   means once), an on/off switch and its next ring. While an alarm runs: its phase, and *Stop* and *Snooze*.
 - **Actions:** add an alarm (07:00, the clock's default weekdays), change the time, toggle a weekday, switch it
   on or off, skip the next occurrence or undo the skips, delete it after a confirmation.
-- **Data:** `wake_alarm.list` with `clock`, which also returns the clock (name, ringing, phase). Changes go
-  through `wake_alarm.update`, `skip`, `create`, `delete`, `stop` and `snooze`, so the card needs no
+- **Data:** `gentle_wake.list` with `clock`, which also returns the clock (name, ringing, phase). Changes go
+  through `gentle_wake.update`, `skip`, `create`, `delete`, `stop` and `snooze`, so the card needs no
   entity ids. It reloads the list when a state of one of the integration's entities changes.
 - **Served by the integration:** a static path plus `frontend.add_extra_js_url`, so no manual resource.
   Both only when `http` and `frontend` are loaded (`after_dependencies`), which keeps the tests free of
   the frontend.
 - No build step and no Lit: plain custom elements, with the date and weekday formatting in a pure
-  module (`wake-alarm-lib.js`) tested with `node --test`.
+  module (`gentle-wake-lib.js`) tested with `node --test`.

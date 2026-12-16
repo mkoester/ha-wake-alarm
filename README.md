@@ -12,20 +12,29 @@ ramps up during the minutes before the alarm time, then a real alarm rings until
 
 - alarm clocks as devices, each with a media player, a dimmable light or both, suggested from its room's devices (any other room's work too)
 - an optional presence gate: if the sensor says nobody is there when an alarm would start, it does not ring
-- a sound folder per clock: pick its files, or random (never the same twice in a row), instead of the media browser
+- a sound folder per clock: pick its files, or random (never the same twice in a row)
 - reminders: ring at their time without a fade, with any light (it need not dim), optionally blinking, and the light put back afterwards
 - any number of alarms per clock, each with its own weekdays, sound, lead times, volumes, light levels and snooze
 - a dashboard card for daily use: times, days, on/off, skip, stop and snooze
 - skip days off: public holidays, and the days of a calendar you choose (vacation, sick days; all-day events only by default), per alarm; skip the next *n* occurrences
-- your own sounds from the media browser, or the bundled ones
+- your own sounds: any audio file from the media browser, or a sound folder per clock
 - falling-asleep sounds that fade out
 - voice control in German and English through sentence triggers, so it works with Speech-to-Phrase
 
+## Screenshots
+
+<!-- Taken in an English UI (Profile → Language). Files go in docs/screenshots/; uncomment each line
+     once its file is committed, so GitHub never shows a broken image.
+![The card: alarms sorted by time, days, on/off, skip; quick settings open on one alarm](docs/screenshots/card.png)
+![Setting up a clock: player, light and presence sensor suggested from the room](docs/screenshots/setup-devices.png)
+![An alarm's settings: kind, days, sounds, lead times, volumes and light levels](docs/screenshots/alarm-form.png)
+-->
+
 ## Installation
 
-In HACS: *⋮ → Custom repositories*, add this repository as an *Integration*, install **Gentle Wake**
-and restart Home Assistant. Without HACS: copy `custom_components/gentle_wake` into your
-`config/custom_components/` and restart.
+In Home Assistant's **Marketplace** (HACS): *⋮ → Add from link*, enter this repository's URL with the
+type *Integration*, install **Gentle Wake** and restart Home Assistant. Without the Marketplace: copy
+`custom_components/gentle_wake` into your `config/custom_components/` and restart.
 
 Then *Settings → Devices & services → Add integration → Gentle Wake*: give the clock a name, pick its
 room, then a media player, a dimmable light or both, and optionally a presence sensor. The room's
@@ -46,11 +55,12 @@ and volumes stay in the integration's settings.
 
 ## Sounds
 
-Leave a sound field empty to use the bundled sounds ([SOUNDS.md](SOUNDS.md)): on first start they are
-downloaded from this repository's `sounds-v1` release into `gentle_wake/` in your media folder, about
-55 MB per nature sound. Any audio file from the media browser works too, including your own uploads
-(*Media → My media*). On a player that can seek, the wake-up and sleep sounds start at a random
-point each time.
+Any audio file from the media browser works, including your own uploads (*Media → My media*). Or give
+a clock a **sound folder** in its settings (a folder in your media directory, such as `wecker/natur`):
+its files then become the choices for the wake-up and sleep sounds, plus *Random*, which never plays
+the same file twice in a row. On a player that can seek, the wake-up and sleep sounds start at a random
+point each time. Bundled nature sounds are planned; until then, an alarm without a sound wakes you with
+light only.
 
 ## Related
 
@@ -63,7 +73,7 @@ integration was called "Wake Alarm" (`wake_alarm`) until 2026-12-16, the same do
 
 ## License
 
-Code: MIT. Bundled audio files keep their own licences, listed in `SOUNDS.md`.
+Code: MIT. Bundled audio files, once there are any, will keep their own licences, listed in `SOUNDS.md`.
 
 ## Voice
 

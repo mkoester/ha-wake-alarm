@@ -138,6 +138,19 @@ async def test_alarm_subentry_flow_creates_entities(hass: HomeAssistant, berlin,
         (entry.entry_id, SUBENTRY_ALARM), context={"source": SOURCE_USER}
     )
     assert result["type"] is FlowResultType.FORM
+    backwards = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {
+            "label": "Work", "time": "06:30:00", "weekdays": [], "skip_holidays": True, "enabled": True,
+            "sounds": {},
+            "timing": {"light_lead_min": 20, "sound_lead_min": 10, "escalation_min": 10, "snooze_min": 5,
+                       "max_snoozes": 3, "auto_off_min": 30},
+            "volume": {"volume_start": 0.6, "volume_end": 0.5, "volume_alarm": 0.7},
+            "light": {"light_start_pct": 1.5, "light_end_pct": 80, "light_off_at_end": True},
+        },
+    )
+    assert backwards["errors"] == {"base": "volume_order"}  # the form comes back; nothing is stored
+    assert not entry.subentries
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],
         {

@@ -76,7 +76,7 @@ from .const import (
     SUBENTRY_ALARM,
     WEEKDAYS,
 )
-from .form import flatten
+from .form import flatten, order_errors
 from .targets import Candidate, suggest
 
 # --- target suggestions ----------------------------------------------------------
@@ -123,7 +123,7 @@ def _minutes(lo: int, hi: int) -> NumberSelector:
 
 
 def _volume() -> NumberSelector:
-    return NumberSelector(NumberSelectorConfig(min=0, max=1, step=0.05, mode=NumberSelectorMode.SLIDER))
+    return NumberSelector(NumberSelectorConfig(min=0, max=1, step=0.01, mode=NumberSelectorMode.SLIDER))
 
 
 _SOUND = MediaSelector(MediaSelectorConfig(accept=["audio/*"]))
@@ -141,10 +141,10 @@ _FIELDS: dict[str, Any] = {
     CONF_VOLUME_END: _volume(),
     CONF_VOLUME_ALARM: _volume(),
     CONF_LIGHT_START: NumberSelector(
-        NumberSelectorConfig(min=0.4, max=20, step=0.1, unit_of_measurement="%", mode=NumberSelectorMode.BOX)
+        NumberSelectorConfig(min=0.4, max=100, step=0.1, unit_of_measurement="%", mode=NumberSelectorMode.BOX)
     ),
     CONF_LIGHT_END: NumberSelector(
-        NumberSelectorConfig(min=5, max=100, step=5, unit_of_measurement="%", mode=NumberSelectorMode.SLIDER)
+        NumberSelectorConfig(min=0.4, max=100, step=0.1, unit_of_measurement="%", mode=NumberSelectorMode.BOX)
     ),
     CONF_LIGHT_OFF_AT_END: BooleanSelector(),
 }
@@ -369,24 +369,35 @@ class AlarmDefaultsOptionsFlow(OptionsFlow):
     """The clock's defaults for new alarms."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        values, errors = defaults_for(self.config_entry), {}
         if user_input is not None:
-            return self.async_create_entry(data=alarm_data(user_input))
-        schema = alarm_schema(defaults_for(self.config_entry), per_alarm=False)
-        return self.async_show_form(step_id="init", data_schema=schema)
+            data = alarm_data(user_input)
+            if not (errors := order_errors(data)):
+                return self.async_create_entry(data=data)
+            values |= data
+        schema = alarm_schema(values, per_alarm=False)
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
 
 
 class AlarmSubentryFlow(ConfigSubentryFlow):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        values, errors = defaults_for(self._get_entry()), {}
         if user_input is not None:
             data = alarm_data(user_input)
-            return self.async_create_entry(title=data[CONF_LABEL], data=data)
-        schema = alarm_schema(defaults_for(self._get_entry()), per_alarm=True)
-        return self.async_show_form(step_id="user", data_schema=schema)
+            if not (errors := order_errors(data)):
+                return self.async_create_entry(title=data[CONF_LABEL], data=data)
+            values |= data
+        schema = alarm_schema(values, per_alarm=True)
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         subentry = self._get_reconfigure_subentry()
+        values, errors = {**defaults_for(self._get_entry()), **subentry.data}, {}
         if user_input is not None:
             data = alarm_data(user_input)
-            return self.async_update_and_abort(self._get_entry(), subentry, title=data[CONF_LABEL], data=data)
-        values = {**defaults_for(self._get_entry()), **subentry.data}
-        return self.async_show_form(step_id="reconfigure", data_schema=alarm_schema(values, per_alarm=True))
+            if not (errors := order_errors(data)):
+                return self.async_update_and_abort(self._get_entry(), subentry, title=data[CONF_LABEL], data=data)
+            values |= data
+        return self.async_show_form(
+            step_id="reconfigure", data_schema=alarm_schema(values, per_alarm=True), errors=errors
+        )

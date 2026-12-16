@@ -1,5 +1,5 @@
 from custom_components.wake_alarm.const import SECTIONS
-from custom_components.wake_alarm.form import flatten
+from custom_components.wake_alarm.form import flatten, order_errors
 from custom_components.wake_alarm.targets import PLAY_MEDIA, VOLUME_SET, Candidate, suggest
 
 FULL = PLAY_MEDIA | VOLUME_SET
@@ -27,3 +27,10 @@ def test_suggest_empty_area():
 def test_flatten_lifts_sections():
     nested = {"label": "Work", "timing": {"snooze_min": 5}, "volume": {"volume_end": 0.4}, "sounds": {}}
     assert flatten(nested, SECTIONS) == {"label": "Work", "snooze_min": 5, "volume_end": 0.4}
+
+
+def test_order_errors_start_above_end():
+    assert order_errors({"light_start_pct": 0.4, "light_end_pct": 0.4, "volume_start": 0.1, "volume_end": 0.5}) == {}
+    assert order_errors({"light_start_pct": 50, "light_end_pct": 40}) == {"base": "light_order"}
+    assert order_errors({"volume_start": 0.6, "volume_end": 0.5}) == {"base": "volume_order"}
+    assert order_errors({"volume_start": 0.6}) == {}  # half a pair: nothing to compare

@@ -131,6 +131,10 @@
         },
         "description": "New alarms start with these values. Existing alarms keep theirs."
       }
+    },
+    "error": {
+      "light_order": "The light's start level is above its level at the alarm time.",
+      "volume_order": "The wake-up sound's start volume is above its end volume."
     }
   },
   "config_subentries": {
@@ -254,6 +258,10 @@
             }
           }
         }
+      },
+      "error": {
+        "light_order": "The light's start level is above its level at the alarm time.",
+        "volume_order": "The wake-up sound's start volume is above its end volume."
       }
     }
   },

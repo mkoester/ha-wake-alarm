@@ -14,6 +14,8 @@ hard-coded player and one light. It worked but could not grow.
   label, time, weekdays (empty means once), skip public holidays, enabled, sound (a media item or "random
   from a folder"), volumes (start, end, alarm), light start and end level, light off at the end, light lead, sound lead, escalation delay, snooze length,
   max snoozes, auto-off. New alarms are pre-filled from the clock's defaults.
+  Levels span the full range (volume 0–1, light 0.4–100 %); the forms refuse a fade whose start is above its
+  end, for light and volume (`form.order_errors`).
 - **Runtime state** goes in a `helpers.storage.Store`: skip count, last random sound, and whether a
   one-off alarm has been used up. Changing these must not reload the entry.
 

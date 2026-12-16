@@ -131,6 +131,10 @@
         },
         "description": "Neue Wecker starten mit diesen Werten. Bestehende behalten ihre."
       }
+    },
+    "error": {
+      "light_order": "Das Licht startet heller, als es zur Weckzeit sein soll.",
+      "volume_order": "Der Weckklang startet lauter, als er am Ende sein soll."
     }
   },
   "config_subentries": {
@@ -254,6 +258,10 @@
             }
           }
         }
+      },
+      "error": {
+        "light_order": "Das Licht startet heller, als es zur Weckzeit sein soll.",
+        "volume_order": "Der Weckklang startet lauter, als er am Ende sein soll."
       }
     }
   },
